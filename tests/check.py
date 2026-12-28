@@ -8,10 +8,50 @@ def run(commands, name='eveningos'):
 
 
 class Host(unittest.TestCase):
+    def test_individual(self):
+        out = run('service stop sensor\nservice restart sensor\nservice stop telemetry\n'
+                  'service stop sensor\nservice start telemetry\nservice status sensor\n')
+        self.assertEqual(out.count('In use by telemetry'), 2)
+        self.assertTrue(out.endswith('telemetry healthy autostart=on\nsensor healthy autostart=on\n'))
+
+    def test_autostart(self):
+        out = run('service disable telemetry\nreboot\nservice list\nservice enable telemetry\n'
+                  'service start telemetry\n')
+        self.assertIn('telemetry healthy autostart=off', out)
+        self.assertTrue(out.endswith('telemetry stopped autostart=off\n'
+                                     'telemetry stopped autostart=on\ntelemetry healthy autostart=on\n'))
+
+    def test_required_service(self):
+        out = run('service disable sensor\nservice restart\nservice status sensor\n')
+        self.assertTrue(out.endswith('sensor healthy autostart=off\n'))
+
+    def test_bad_service(self):
+        out = run('service disable\nservice status absent\nservice stop sensor extra\n'
+                  'service stop absent\nservice list\n')
+        self.assertEqual(out.count('Unknown service: absent'), 2)
+        self.assertEqual(out.count('Usage:'), 2)
+        self.assertEqual(out.count('healthy autostart=on'), 2)
+
+    def test_help(self):
+        full = run("help\n")
+        minimal = run("help\n", "minimal")
+        for name in ["ps", "free", "help", "exit", "uptime", "version", "reboot"]:
+            self.assertIn("\n" + name + " - ", minimal)
+        for name in ["service", "demo"]:
+            self.assertIn("\n" + name + " - ", full)
+            self.assertNotIn("\n" + name + " - ", minimal)
+
+    def test_bad_arguments(self):
+        out = run("demo stage now\nservice stop now extra\nservice\t  list\nreboot now\ndemo status\n")
+        self.assertEqual(out.count("Usage:"), 2)
+        self.assertIn("sensor healthy autostart=on", out)
+        self.assertIn("confirmed=A stable", out)
+        self.assertEqual(out.count("Linux host"), 1)
+
     def test_services(self):
         out = run("service stop\nservice start\nservice restart\nservice list\n")
-        self.assertEqual(out.count("[demo] stopped"), 2)
-        self.assertEqual(out.count("sensor [demo] healthy\ntelemetry [demo] healthy"), 3)
+        self.assertEqual(out.count("stopped autostart=on"), 2)
+        self.assertEqual(out.count("sensor healthy autostart=on\ntelemetry healthy autostart=on"), 3)
         self.assertIn("Unknown", run("service list\n", "minimal"))
 
     def test_rollback(self):
@@ -41,7 +81,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.3.0-dev'), 1)
+        self.assertEqual(out.count('0.4.1-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')
@@ -50,7 +90,7 @@ class Host(unittest.TestCase):
         self.assertRegex(out, r'\d+ ms')
 
     def test_unknown(self):
-        self.assertIn('Unknown', run('reboot now\n'))
+        self.assertIn('Unexpected arguments', run('reboot now\n'))
 
 
 if __name__ == '__main__':

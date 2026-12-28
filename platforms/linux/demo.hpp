@@ -1,5 +1,6 @@
 #pragma once
-#include <eveningos/services.hpp>
+#include <eveningos/service_commands.hpp>
+#include <eveningos/trial.hpp>
 #include <eveningos/shell.hpp>
 
 namespace evening {
@@ -24,18 +25,42 @@ public:
         registry.stop();
         registry.start();
     }
-    bool command(std::string_view cmd, Console& port) {
-        if (cmd == "service stop") registry.stop();
-        else if (cmd == "service restart") restart();
-        else if (cmd == "service start") registry.start();
-        else if (cmd != "service list") return false;
-        registry.inspect([&](auto name, auto state) {
-            port.write(name);
-            port.write(" [demo] ");
-            port.write(state);
-            port.write("\n");
-        });
-        return true;
+    void reset(Console& out) {
+        restart();
+        trial.reset();
+        status(out);
+    }
+    bool install(Shell& shell) {
+        return register_services(shell, registry) == Registration::ok &&
+               shell.add({"demo", "A/B model: status | stage | confirm", update, this, true}) == Registration::ok;
+    }
+private:
+    Trial trial;
+    static Action update(Console& out, std::string_view arg, void* self) {
+        auto& demo = *static_cast<Demo*>(self);
+        if (arg == "stage") {
+            if (!demo.trial.stage()) out.write("Busy: image already pending\n");
+        } else if (arg == "confirm") {
+            if (!demo.trial.confirm()) out.write("No running trial\n");
+        } else if (arg != "status") {
+            out.write("Usage: demo status | stage | confirm\n");
+            return Action::keep;
+        }
+        demo.status(out);
+        return Action::keep;
+    }
+
+    void status(Console& out) const {
+        const char slots[]{trial.running(), trial.confirmed()};
+        out.write("model running=");
+        out.write({slots, 1});
+        out.write(" confirmed=");
+        out.write({slots + 1, 1});
+        switch (trial.state()) {
+            case Trial::State::stable: out.write(" stable\n"); break;
+            case Trial::State::staged: out.write(" staged\n"); break;
+            case Trial::State::testing: out.write(" trial\n"); break;
+        }
     }
 };
 }

@@ -11,14 +11,6 @@
 using namespace evening;
 class LinuxPort final : public Console {
 public:
-#ifdef EVENINGOS_DEMO
-    Demo demo;
-    bool extension(std::string_view cmd) override {
-        if (cmd != "help") return demo.command(cmd, *this);
-        write("service list | service stop | service start | service restart (demo)\n");
-        return true;
-    }
-#endif
     void reset() {
         osal::reset_epoch();
         write(brand::banner);
@@ -26,21 +18,33 @@ public:
     void write(std::string_view bytes) override {
         std::fwrite(bytes.data(), 1, bytes.size(), stdout);
     }
-    void diagnostics(bool memory) override {
-        if (!memory) {
-            std::printf("Linux PID %ld  eveningos shell\n", static_cast<long>(getpid()));
-            return;
-        }
-        rusage usage{};
-        if (getrusage(RUSAGE_SELF, &usage) == 0)
-            std::printf("Linux process peak RSS: %ld KiB\n", usage.ru_maxrss);
-        else write("Memory data unavailable\n");
-    }
 };
+
+static Action processes(Console&, std::string_view, void*) {
+    std::printf("Linux PID %ld  eveningos shell\n", static_cast<long>(getpid()));
+    return Action::keep;
+}
+
+static Action memory(Console& out, std::string_view, void*) {
+    rusage usage{};
+    if (getrusage(RUSAGE_SELF, &usage) == 0)
+        std::printf("Linux process peak RSS: %ld KiB\n", usage.ru_maxrss);
+    else out.write("Memory data unavailable\n");
+    return Action::keep;
+}
 
 int main() {
     LinuxPort port;
+#ifdef EVENINGOS_DEMO
+    Demo demo;
+#endif
     Shell shell(port);
+    if (!register_system(shell) ||
+        shell.add({"ps", "Linux process ID", processes}) != Registration::ok ||
+        shell.add({"free", "Linux process peak RSS", memory}) != Registration::ok) return 2;
+#ifdef EVENINGOS_DEMO
+    if (!demo.install(shell)) return 2;
+#endif
     port.reset();
     for (;;) {
         if (isatty(STDIN_FILENO)) port.write(brand::prompt);
@@ -61,7 +65,7 @@ int main() {
             if (action == Action::quit) return 0;
             if (action == Action::reset) {
 #ifdef EVENINGOS_DEMO
-                port.demo.restart();
+                demo.reset(port);
 #endif
                 port.reset();
             }

@@ -13,7 +13,7 @@ protected:
     ~Service() = default;
 };
 
-enum class StartResult { ok, missing, cycle, failed };
+enum class StartResult { ok, missing, cycle, failed, unknown, in_use };
 
 template<std::size_t Capacity>
 class Services {
@@ -21,12 +21,26 @@ class Services {
         std::string_view name;
         Service* service;
         std::array<Service*, 3> requires_list;
-        bool scheduled;
+        bool scheduled = false;
+        bool running = false;
+        bool enabled = true;
     };
     std::array<Entry, Capacity> entries{};
     std::array<std::size_t, Capacity> order{};
     std::size_t count = 0;
-    std::size_t active = 0;
+    bool planned = false;
+    std::string_view detail{};
+
+    Entry* named(std::string_view name) {
+        for (std::size_t i = 0; i < count; ++i)
+            if (entries[i].name == name) return &entries[i];
+        return nullptr;
+    }
+
+    void halt(Entry& e) {
+        if (e.running) e.service->stop();
+        e.running = false;
+    }
 
     Entry* find(Service* service) {
         for (std::size_t i = 0; i < count; ++i)
@@ -59,48 +73,121 @@ class Services {
         }
         return StartResult::ok;
     }
-public:
-    Services() = default;
-    Services(const Services&) = delete;
-    Services& operator=(const Services&) = delete;
+    // Propagate requests backwards over the validated topological order.
+    StartResult launch(Entry* target) {
+        detail = {};
+        if (!planned) {
+            auto result = plan();
+            if (result != StartResult::ok) return result;
+            planned = true;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            auto& e = entries[i];
+            e.scheduled = target ? &e == target : e.enabled;
+        }
+        for (auto i = count; i > 0; --i) {
+            auto& e = entries[order[i-1]];
+            if (e.scheduled)
+                for (auto* dep : e.requires_list)
+                    if (dep) find(dep)->scheduled = true;
+        }
 
-    bool add(std::string_view name, Service& service, std::array<Service*,3> deps = {}) {
-        if (active || count == Capacity || name.empty() || find(&service)) return false;
-        for (std::size_t i = 0; i < count; ++i)
-            if (entries[i].name == name) return false;
-        entries[count++] = {name, &service, deps, false};
-        return true;
-    }
-
-    StartResult start() {
-        if (active) return StartResult::ok;
-        auto result = plan();
-        if (result != StartResult::ok) return result;
-        while (active < count) {
-            auto* service = entries[order[active]].service;
-            if (!service->start()) {
-                stop(); // A failed start must clean up its own partial work.
-                return StartResult::failed;
+        // Roll back only services started by this call.
+        std::array<bool, Capacity> fresh{};
+        for (std::size_t i = 0; i < count; ++i) {
+            auto& e = entries[order[i]];
+            if (!e.scheduled) continue;
+            if (!e.running) {
+                e.running = e.service->start();
+                fresh[i] = e.running;
             }
-            ++active;
-            if (!service->healthy()) {
-                stop();
+            if (!e.running || !e.service->healthy()) {
+                detail = e.name;
+                for (auto j = i+1; j > 0; --j)
+                    if (fresh[j-1]) halt(entries[order[j-1]]);
                 return StartResult::failed;
             }
         }
         return StartResult::ok;
     }
 
+public:
+    Services() = default;
+    Services(const Services&) = delete;
+    Services& operator=(const Services&) = delete;
+
+    bool add(std::string_view name, Service& service, std::array<Service*,3> deps = {},
+             bool enabled = true) {
+        if (count == Capacity || name.empty() || find(&service) || named(name)) return false;
+        for (unsigned char c : name) if (c < 33 || c > 126) return false;
+        for (std::size_t i = 0; i < count; ++i)
+            if (entries[i].running) return false;
+        planned = false;
+        entries[count++] = {name, &service, deps, false, false, enabled};
+        return true;
+    }
+
+    std::string_view error_service() const { return detail; }
+
+    StartResult start() { return launch(nullptr); }
+
+    StartResult start(std::string_view name) {
+        detail = {};
+        auto* e = named(name);
+        return e ? launch(e) : StartResult::unknown;
+    }
+
+    StartResult set_enabled(std::string_view name, bool value) {
+        detail = {};
+        auto* e = named(name);
+        if (!e) return StartResult::unknown;
+        e->enabled = value;
+        return StartResult::ok;
+    }
+
+    StartResult stop(std::string_view name) {
+        detail = {};
+        auto* e = named(name);
+        if (!e) return StartResult::unknown;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (!entries[i].running) continue;
+            for (auto* dep : entries[i].requires_list)
+                if (dep == e->service) {
+                    detail = entries[i].name;
+                    return StartResult::in_use;
+                }
+        }
+        halt(*e);
+        return StartResult::ok;
+    }
+
+    StartResult restart(std::string_view name) {
+        const auto result = stop(name);
+        return result == StartResult::ok ? start(name) : result;
+    }
+
     void stop() {
-        while (active) entries[order[--active]].service->stop();
+        detail = {};
+        if (!planned) return;
+        for (auto i = count; i > 0; --i) halt(entries[order[i-1]]);
+    }
+
+    template<class Visitor>
+    bool status(Visitor visit, std::string_view name = {}) const {
+        bool found = false;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& e = entries[planned ? order[i] : i];
+            if (!name.empty() && name != e.name) continue;
+            found = true;
+            visit(e.name, !e.running ? "stopped" : e.service->healthy() ? "healthy" : "fault",
+                  e.enabled);
+        }
+        return found;
     }
 
     template<class Visitor>
     void inspect(Visitor visit) const {
-        for (std::size_t i = 0; i < count; ++i) {
-            const auto& e = entries[active ? order[i] : i];
-            visit(e.name, !active ? "stopped" : e.service->healthy() ? "healthy" : "fault");
-        }
+        status([&](auto name, auto state, bool) { visit(name, state); });
     }
 };
 }

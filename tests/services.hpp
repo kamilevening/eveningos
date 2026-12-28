@@ -42,6 +42,29 @@ inline int check_services() {
     cycle.add("a", a, {&b});
     cycle.add("b", b, {&a});
     if (cycle.start() != StartResult::cycle || log != 123765) return 9;
+    // Exercise selective rollback on the host and inside the kernel probe.
+    log = 0;
+    Services<3> partial;
+    b.good = true;
+    if (!partial.add("a", a) || !partial.add("b", b, {&a}) ||
+        !partial.add("c", c, {&b}, false)) return 10;
+    if (partial.start("a") != StartResult::ok || log != 1) return 11;
+    c.allowed = false;
+    if (partial.start("c") != StartResult::failed || log != 1236 ||
+        partial.error_service() != "c") return 12;
+    log = 0;
+    c.allowed = true;
+    if (partial.start("c") != StartResult::ok || log != 23) return 13;
+    if (partial.stop("a") != StartResult::in_use || partial.error_service() != "b") return 14;
+    if (partial.restart("b") != StartResult::in_use || log != 23) return 15;
+    if (partial.restart("c") != StartResult::ok || log != 2373) return 16;
+    log = 0;
+    partial.stop();
+    if (log != 765) return 17;
+    log = 0;
+    if (partial.start() != StartResult::ok || log != 12) return 18;
+    partial.stop();
+    if (log != 1265) return 19;
     return 0;
 }
 }

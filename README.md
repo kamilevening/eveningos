@@ -1,31 +1,11 @@
-# EveningOS 0.3.0-dev · Linux and FreeRTOS
-
-**Built after hours. Designed to run around the clock.**
+# EveningOS 0.4.1-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
-
-## What's new in v0.3
-
-Use a fresh build directory. The repo folder, executable and public include prefix are `eveningos`. CMake targets use `eveningos_`, configuration uses `EVENINGOS_` and the C++ namespace is `evening`. This is a source-breaking rename. The consumer in tests/consumer shows the new names.
-
-In the native shell run `service list`, `service stop`, `service start` or `service restart`. These commands control two simulated services as a group. Sensor starts before telemetry and stops last. No hardware or networking is involved.
-
-The portable header `include/eveningos/services.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops previously started services in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
-
-## Custom device branding
-
-```sh
-cmake -S . -B build/custom -DEVENINGOS_PRODUCT="Workshop Node" -DEVENINGOS_PROMPT="node>"
-cmake --build build/custom
-./build/custom/eveningos
-```
-
-The generated header sets the banner, version text and interactive prompt. Targets and public APIs stay stable.
 
 ## WSL quick start
 
 Use Ubuntu 22.04 or newer on x86-64 WSL2. Extract into a fresh directory under your Linux home.
-Requires CMake 3.21+, GCC with C++17 integer to_chars, Make and Python 3.
+Requires CMake 3.21+, GCC with C++17, Make and Python 3.
 All kernel sources required for the test are included.
 
 ```sh
@@ -37,17 +17,95 @@ make sim
 make run
 ```
 
-Open the extracted eveningos directory with `code .` from WSL. Ctrl+Shift+B builds and tests the host.
-Use Terminal → Run Task for the simulator or interactive host.
+Open the project with `code .` from WSL. Run Make in the integrated terminal. VS Code settings stay local.
 
 | Command | What runs |
 |---|---|
-| make test | Eight Linux shell checks and an independent CMake consumer with a fake clock |
-| make sim | Same host checks plus a scripted task on the FreeRTOS POSIX scheduler |
+| make test | Fourteen Linux shell checks, registry and service tests, and a standalone application |
+| make sim | Host and C++ checks plus a scripted task on the FreeRTOS POSIX scheduler |
 | make run | Native interactive Linux shell with the in-memory A/B model |
 | make clean | Remove local build outputs |
 
 Equivalent preset commands are `cmake --preset sim`, `cmake --build --preset sim`, and `ctest --preset sim`. Substitute linux for sim to skip the kernel. The external consumer is a separate build via `make consumer`.
+
+
+## Adding a command in v0.4
+
+The shell only installs `help`. Register the system group explicitly if you want `version`, `uptime`, `reboot` and `exit`. Platform code registers `ps` and `free` independently. The Linux demo adds `service` and `demo`. All these commands use the same public API.
+
+```cpp
+#include <eveningos/shell.hpp>
+
+evening::Action echo(evening::Console& out, std::string_view args, void*) {
+    out.write(args);
+    out.write("\n");
+    return evening::Action::keep;
+}
+
+bool install(evening::Shell& shell) {
+    return shell.add({"echo", "Print text", echo, nullptr, true})
+        == evening::Registration::ok;
+}
+```
+
+Call `install(shell)` before accepting input. Check every registration result. Each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
+
+The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
+
+### Migrating from v0.3
+
+Remove overrides of `Console::diagnostics` and `Console::extension`. Only `write` remains. Register your handlers with `shell.add`. Call `evening::register_system(shell)` once if needed and discard the instance on setup failure. Supply `evening::osal::uptime_ms` when using that group. Link `eveningos_core` for either build. The demo now lives in the Linux executable.
+
+## Services
+
+In the Linux demo, telemetry requires the sensor. Both are simulated. The minimal executable omits this command. Try these lines individually.
+
+```text
+service list
+service stop sensor
+service disable telemetry
+service status telemetry
+service stop telemetry
+service restart sensor
+reboot
+service list
+service enable telemetry
+service start telemetry
+```
+
+The first stop reports `In use by telemetry`. Disabling telemetry changes only the autostart flag. After reboot the sensor runs alone. Enabling telemetry schedules it for future startup. Start it explicitly to run it now.
+
+| Command | Behaviour |
+|---|---|
+| `service list` or `service status [name]` | Show health and autostart for all services or a named service |
+| `service start NAME` | Start dependencies first, even if disabled. An already healthy instance stays running |
+| `service stop NAME` | Stop just that service. Refuse if a running dependent needs it |
+| `service restart NAME` | Apply the same stop guard, then start. A failed restart can leave the target stopped |
+| `service enable NAME` / `service disable NAME` | Change autostart only. Disabled services can still start manually or as dependencies |
+| `service start` / `service stop` / `service restart` | Start enabled services and dependencies, stop all, or stop all and start enabled services |
+
+Flags survive the demo's logical reboot in RAM. Exit clears them. There is no persistent storage yet.
+
+To use this outside the demo, include `<eveningos/service_commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
+
+The portable header `include/eveningos/services.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops only services newly started by that call in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
+
+## Custom device branding
+
+```sh
+make run PRODUCT="Motor Controller" PROMPT="motor>"
+make run
+```
+
+Exit the first session before the second command. Each Make invocation sets both values. Plain Make restores the defaults for its selected preset when PRODUCT and PROMPT are unset. Run `sh tests/branding.sh` to test this in the Linux build directory. For an independent CMake cache use the following commands.
+
+```sh
+cmake -S . -B build/custom -DEVENINGOS_PRODUCT="Workshop Node" -DEVENINGOS_PROMPT="node>"
+cmake --build build/custom
+./build/custom/eveningos
+```
+
+The generated header sets the banner, version text and interactive prompt. Targets and public APIs stay stable.
 
 ## Five-minute integration review
 
@@ -62,7 +120,7 @@ Equivalent preset commands are `cmake --preset sim`, `cmake --build --preset sim
 - The shell uses a synchronous Console and returns actions to its caller. The caller owns reboot semantics. Linux resets the epoch and retains trial state until exit.
 - The A/B model has no signature verification, persistent state or actual images. Never wire its confirmation command to a device bootloader.
 - The POSIX probe exercises a real task and delay at 100 Hz. Host scheduling, simulated heap, stacks and timing cannot predict MCU performance. The simulator uses heap_4 for task allocation. The shell itself uses fixed storage.
-- The upstream kernel subset is for local testing only. The release licence for our own code remains undecided.
+- EveningOS is [Apache-2.0](LICENSE). The bundled FreeRTOS subset retains its [MIT licence](vendor/kernel/LICENSE.md).
 
 ## Porting into a FreeRTOS application
 
@@ -74,11 +132,11 @@ target_link_libraries(eveningos_freertos PUBLIC board_kernel)
 target_link_libraries(firmware PRIVATE eveningos_core eveningos_freertos)
 ```
 
-The parent supplies its kernel, port, task creation, board configuration and console. Subdirectory mode skips Python, Linux and simulator setup. No simulator sources are linked. See tests/consumer for a minimal alternate clock provider and sim/main.cpp for the task example. Use the vendor SDK's component registration if it does not support this CMake layout.
+The parent supplies its kernel, port, task creation, board configuration and console. Subdirectory mode skips Python, Linux and simulator setup. No simulator sources are linked. See tests/consumer for an application-only command and sim/main.cpp for the task example. Use the vendor SDK's component registration if it does not support this CMake layout.
 
 1. Enable INCLUDE_vTaskDelay. Build with a C++17 standard library and the vendor's FreeRTOS headers. Some SDKs need adjusted include paths.
 2. In one task after scheduler startup, call evening::osal::reset_epoch(). Keep all time queries in the same task. Poll uptime at least once per tick wrap (about 49.7 days at 1 kHz with 32-bit ticks). For long idle intervals supply a board monotonic clock instead. Delay requests round up to ticks. The partial first tick means actual elapsed wall time can be shorter.
-3. Implement evening::Console with synchronous output and board-specific diagnostics. Deliver bounded, validated lines without line endings to Shell::execute. Handle Action values externally. Keep the debug shell off production interfaces.
+3. Implement evening::Console with synchronous output. Register board-specific diagnostics as commands. Deliver bounded, validated lines without line endings to Shell::execute. Handle Action values externally. Keep the debug shell off production interfaces.
 4. Check stack use, tick configuration, serial transport and reset handling on real hardware. No MCU BSP or secure update implementation is included yet.
 
 Keep platform headers in ports, platforms and sim. Add OS abstractions only when a portable service needs them. The OSAL covers time and delay. Tasks and queues remain application-owned.
