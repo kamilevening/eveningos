@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.4.0 LANGUAGES CXX)
+project(EveningOS VERSION 0.4.1 LANGUAGES CXX)
 set(EVENINGOS_PRODUCT "EveningOS" CACHE STRING "Device display name")
 set(EVENINGOS_PROMPT "evening@device:/$" CACHE STRING "Interactive prompt")
 foreach(key EVENINGOS_PRODUCT EVENINGOS_PROMPT)

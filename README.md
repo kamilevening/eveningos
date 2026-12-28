@@ -1,4 +1,4 @@
-# EveningOS 0.4.0-dev · Linux and FreeRTOS
+# EveningOS 0.4.1-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -21,7 +21,7 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 
 | Command | What runs |
 |---|---|
-| make test | Ten Linux shell checks, registry and service tests, and a standalone application |
+| make test | Fourteen Linux shell checks, registry and service tests, and a standalone application |
 | make sim | Host and C++ checks plus a scripted task on the FreeRTOS POSIX scheduler |
 | make run | Native interactive Linux shell with the in-memory A/B model |
 | make clean | Remove local build outputs |
@@ -58,9 +58,37 @@ Remove overrides of `Console::diagnostics` and `Console::extension`. Only `write
 
 ## Services
 
-In the native shell run `service list`, `service stop`, `service start` or `service restart`. These commands control two simulated services as a group. Sensor starts before telemetry and stops last. No hardware or networking is involved.
+In the Linux demo, telemetry requires the sensor. Both are simulated. The minimal executable omits this command. Try these lines individually.
 
-The portable header `include/eveningos/services.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops previously started services in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
+```text
+service list
+service stop sensor
+service disable telemetry
+service status telemetry
+service stop telemetry
+service restart sensor
+reboot
+service list
+service enable telemetry
+service start telemetry
+```
+
+The first stop reports `In use by telemetry`. Disabling telemetry changes only the autostart flag. After reboot the sensor runs alone. Enabling telemetry schedules it for future startup. Start it explicitly to run it now.
+
+| Command | Behaviour |
+|---|---|
+| `service list` or `service status [name]` | Show health and autostart for all services or a named service |
+| `service start NAME` | Start dependencies first, even if disabled. An already healthy instance stays running |
+| `service stop NAME` | Stop just that service. Refuse if a running dependent needs it |
+| `service restart NAME` | Apply the same stop guard, then start. A failed restart can leave the target stopped |
+| `service enable NAME` / `service disable NAME` | Change autostart only. Disabled services can still start manually or as dependencies |
+| `service start` / `service stop` / `service restart` | Start enabled services and dependencies, stop all, or stop all and start enabled services |
+
+Flags survive the demo's logical reboot in RAM. Exit clears them. There is no persistent storage yet.
+
+To use this outside the demo, include `<eveningos/service_commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
+
+The portable header `include/eveningos/services.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops only services newly started by that call in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
 
 ## Custom device branding
 

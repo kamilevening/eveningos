@@ -1,5 +1,5 @@
 #pragma once
-#include <eveningos/services.hpp>
+#include <eveningos/service_commands.hpp>
 #include <eveningos/trial.hpp>
 #include <eveningos/shell.hpp>
 
@@ -31,29 +31,11 @@ public:
         status(out);
     }
     bool install(Shell& shell) {
-        return shell.add({"service", "list | stop | start | restart (demo)", service, this, true}) == Registration::ok &&
+        return register_services(shell, registry) == Registration::ok &&
                shell.add({"demo", "A/B model: status | stage | confirm", update, this, true}) == Registration::ok;
     }
 private:
     Trial trial;
-    static Action service(Console& out, std::string_view arg, void* self) {
-        auto& demo = *static_cast<Demo*>(self);
-        if (arg == "stop") demo.registry.stop();
-        else if (arg == "restart") demo.restart();
-        else if (arg == "start") demo.registry.start();
-        else if (arg != "list") {
-            out.write("Usage: service list | stop | start | restart\n");
-            return Action::keep;
-        }
-        demo.registry.inspect([&](auto name, auto state) {
-            out.write(name);
-            out.write(" [demo] ");
-            out.write(state);
-            out.write("\n");
-        });
-        return Action::keep;
-    }
-
     static Action update(Console& out, std::string_view arg, void* self) {
         auto& demo = *static_cast<Demo*>(self);
         if (arg == "stage") {
