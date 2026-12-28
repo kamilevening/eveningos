@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name":"linux","generator":"Unix Makefiles","binaryDir":"${sourceDir}/build","cacheVariables":{"CMAKE_BUILD_TYPE":"Debug","CMAKE_EXPORT_COMPILE_COMMANDS":"ON"}},
+    {"name":"sim","inherits":"linux","binaryDir":"${sourceDir}/build/sim","cacheVariables":{"EVENINGOS_SIM":"ON"}}
+  ],
+  "buildPresets": [
+    {"name":"linux","configurePreset":"linux"},
+    {"name":"sim","configurePreset":"sim"}
+  ],
+  "testPresets": [
+    {"name":"linux","configurePreset":"linux","output":{"outputOnFailure":true}},
+    {"name":"sim","configurePreset":"sim","output":{"outputOnFailure":true}}
+  ]
+}

@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+project(Example LANGUAGES CXX)
+add_subdirectory(../.. eveningos)
+add_executable(example main.cpp)
+target_link_libraries(example PRIVATE eveningos_core)

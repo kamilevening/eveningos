@@ -1,0 +1,20 @@
+# Build directories
+build/
+build-*/
+
+# CMake user-specific configuration
+CMakeUserPresets.json
+
+# Editor temporary files
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# VS Code user-specific configuration
+.vscode/*
+!.vscode/tasks.json
+!.vscode/extensions.json
