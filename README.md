@@ -1,4 +1,4 @@
-# EveningOS 0.4.1-dev · Linux and FreeRTOS
+# EveningOS 0.5.0-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -21,7 +21,7 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 
 | Command | What runs |
 |---|---|
-| make test | Fourteen Linux shell checks, registry and service tests, and a standalone application |
+| make test | Shell, registry, service and optional VFS checks plus a standalone application |
 | make sim | Host and C++ checks plus a scripted task on the FreeRTOS POSIX scheduler |
 | make run | Native interactive Linux shell with the in-memory A/B model |
 | make clean | Remove local build outputs |
@@ -29,7 +29,63 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 Equivalent preset commands are `cmake --preset sim`, `cmake --build --preset sim`, and `ctest --preset sim`. Substitute linux for sim to skip the kernel. The external consumer is a separate build via `make consumer`.
 
 
-## Adding a command in v0.4
+## Virtual filesystem
+
+Run `make run` and enter these commands. The demo cannot reach files on your computer.
+
+```text
+ls
+cat /proc/version
+cat /proc/uptime_ms
+cd /data
+mkdir logs
+cd logs
+pwd
+write first.txt motor enabled
+cat first.txt
+ls ..
+rm first.txt
+cd ..
+rm logs
+```
+
+- `/data` uses RAM. Files survive the demo's logical reboot, which resets the working directory to root. Exiting the process loses all files. Nothing is written to flash or disk.
+- `/proc` generates read-only values when read. The uptime unit is milliseconds.
+- `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining nonempty text on that line. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
+- Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards, quoting or redirection.
+
+### Integration
+
+The Linux demo includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link `eveningos_vfs`. Plain RAM access needs neither a shell instance nor a clock. ProcVolume needs the OSAL uptime provider.
+
+```cpp
+#include <eveningos/ram_volume.hpp>
+#include <eveningos/vfs_commands.hpp>
+
+bool install_storage(evening::Shell& shell) {
+    using namespace evening::vfs;
+    static RamVolume<8, 128> files;
+    static Vfs fs;
+    return fs.mount("data", files) == Error::ok &&
+           install(shell, fs) == evening::Registration::ok;
+}
+```
+
+Call once before dispatch. Keep mounted volumes alive longer than the VFS, and the VFS alive longer than its registered commands. Use one owning task. All reads, lists and writes are synchronous. Output callbacks must consume borrowed views immediately and avoid re-entry. Binary reads and writes, including empty files, are available through the C++ API. See [the portable tests](tests/vfs.hpp).
+
+| Limit | Default |
+|---|---|
+| Root mounts | 4, each name up to 15 bytes |
+| Input and resolved path | 80 bytes each |
+| RAM nodes per demo volume | 12 files and directories combined |
+| RAM payload per file | 256 bytes, reserved per node |
+| Shell slots | 16 including 7 filesystem commands |
+
+The full demo fills the default registry. Use `cmake -S . -B build/custom -DEVENINGOS_COMMAND_CAPACITY=24` for extra commands. All targets linking the core inherit the same capacity. A failed VFS registration rolls back its entire command group.
+
+A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. No persistent storage driver, open file handles, access control or flash recovery is included.
+
+## Adding a command
 
 The shell only installs `help`. Register the system group explicitly if you want `version`, `uptime`, `reboot` and `exit`. Platform code registers `ps` and `free` independently. The Linux demo adds `service` and `demo`. All these commands use the same public API.
 
@@ -48,7 +104,7 @@ bool install(evening::Shell& shell) {
 }
 ```
 
-Call `install(shell)` before accepting input. Check every registration result. Each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
+Call `install(shell)` before accepting input. Check every registration result. By default each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
 
 The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
 

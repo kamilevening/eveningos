@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <eveningos/shell.hpp>
 #include <eveningos/osal.hpp>
 #include <string>
@@ -31,10 +32,10 @@ int main() {
     shell.execute("help");
     if (out.text != "help - List registered commands\necho - Echo text\n") return 5;
 
-    char names[Shell::capacity][1]{};
+    char names[Shell::capacity][32]{};
     for (std::size_t i = 2; i < Shell::capacity; ++i) {
-        names[i][0] = static_cast<char>('a'+i);
-        if (shell.add({{names[i], 1}, "test", echo}) != Registration::ok) return 6;
+        std::snprintf(names[i], sizeof names[i], "cmd%zu", i);
+        if (shell.add({names[i], "test", echo}) != Registration::ok) return 6;
     }
     if (shell.add({"extra", "test", echo}) != Registration::full) return 7;
     out.text.clear();

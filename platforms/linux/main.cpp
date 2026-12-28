@@ -8,6 +8,11 @@
 #ifdef EVENINGOS_DEMO
 #include "demo.hpp"
 #endif
+#ifdef EVENINGOS_WITH_VFS
+#include <eveningos/vfs_commands.hpp>
+#include <eveningos/ram_volume.hpp>
+#include <eveningos/proc_volume.hpp>
+#endif
 using namespace evening;
 class LinuxPort final : public Console {
 public:
@@ -45,6 +50,14 @@ int main() {
 #ifdef EVENINGOS_DEMO
     if (!demo.install(shell)) return 2;
 #endif
+#ifdef EVENINGOS_WITH_VFS
+    static vfs::RamVolume<> data;
+    vfs::ProcVolume proc;
+    vfs::Vfs fs;
+    if (fs.mount("data", data) != vfs::Error::ok ||
+        fs.mount("proc", proc) != vfs::Error::ok ||
+        vfs::install(shell, fs) != Registration::ok) return 2;
+#endif
     port.reset();
     for (;;) {
         if (isatty(STDIN_FILENO)) port.write(brand::prompt);
@@ -66,6 +79,9 @@ int main() {
             if (action == Action::reset) {
 #ifdef EVENINGOS_DEMO
                 demo.reset(port);
+#endif
+#ifdef EVENINGOS_WITH_VFS
+                if (fs.cd("/") != vfs::Error::ok) return 2;
 #endif
                 port.reset();
             }

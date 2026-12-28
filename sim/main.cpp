@@ -1,3 +1,6 @@
+#ifdef EVENINGOS_WITH_VFS
+#include "../tests/vfs.hpp"
+#endif
 #include "../tests/services.hpp"
 #include <eveningos/branding.hpp>
 #include <eveningos/osal.hpp>
@@ -42,6 +45,9 @@ static void exercise(void*) {
     shell.execute("uptime");
     if (console.version_seen && osal::uptime_ms() >= 30 &&
         shell.execute("reboot") == Action::reset) result = validation::check_services();
+#ifdef EVENINGOS_WITH_VFS
+    if (!result) result = validation::check_vfs();
+#endif
     vTaskEndScheduler();
     for (;;) {}
 }
