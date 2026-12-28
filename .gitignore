@@ -15,6 +15,4 @@ CMakeUserPresets.json
 Thumbs.db
 
 # VS Code user-specific configuration
-.vscode/*
-!.vscode/tasks.json
-!.vscode/extensions.json
+.vscode/

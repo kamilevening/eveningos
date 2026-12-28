@@ -1,64 +1,52 @@
-#include <eveningos/branding.hpp>
 #include <eveningos/shell.hpp>
-#include <eveningos/osal.hpp>
-#include <charconv>
 
 namespace evening {
-#ifdef EVENINGOS_DEMO
-void Shell::status() {
-    const char slots[]{trial.running(), trial.confirmed()};
-    port.write("model running=");
-    port.write({slots, 1});
-    port.write(" confirmed=");
-    port.write({slots + 1, 1});
-    switch (trial.state()) {
-        case Trial::State::stable: port.write(" stable\n"); break;
-        case Trial::State::staged: port.write(" staged\n"); break;
-        case Trial::State::testing: port.write(" trial\n"); break;
-    }
+Shell::Shell(Console& console) : port(console) {
+    commands[count++] = {"help", "List registered commands", help, this};
 }
-#endif
 
-Action Shell::execute(std::string_view cmd) {
-    const auto first = cmd.find_first_not_of(" \t");
-    if (first == cmd.npos) return Action::keep;
-    cmd = cmd.substr(first, cmd.find_last_not_of(" \t") - first + 1);
-    if (cmd == "help") {
-        port.write("help version uptime ps free reboot exit\n");
-        port.extension("help");
-#ifdef EVENINGOS_DEMO
-        port.write("A/B model only: demo status | demo stage | demo confirm\n");
-#endif
-    } else if (cmd == "version") {
-        port.write(brand::version);
-    } else if (cmd == "uptime") {
-        char buffer[24];
-        auto result = std::to_chars(buffer, buffer + sizeof buffer, osal::uptime_ms());
-        port.write({buffer, static_cast<std::size_t>(result.ptr - buffer)});
-        port.write(" ms\n");
-    } else if (cmd == "ps" || cmd == "free") {
-        port.diagnostics(cmd == "free");
-    } else if (cmd == "exit") {
-        return Action::quit;
-    } else if (cmd == "reboot") {
-#ifdef EVENINGOS_DEMO
-        trial.reset();
-        status();
-#endif
-        return Action::reset;
-#ifdef EVENINGOS_DEMO
-    } else if (cmd == "demo status") {
-        status();
-    } else if (cmd == "demo stage") {
-        if (!trial.stage()) port.write("Busy: image already pending\n");
-        status();
-    } else if (cmd == "demo confirm") {
-        if (!trial.confirm()) port.write("No running trial\n");
-        status();
-#endif
-    } else if (!port.extension(cmd)) {
-        port.write("Unknown command. Try help.\n");
+Registration Shell::add(Command command) {
+    if (!command.handler || command.name.empty() || command.description.empty())
+        return Registration::invalid;
+    for (unsigned char ch : command.name)
+        if (ch < 33 || ch > 126) return Registration::invalid;
+    for (std::size_t i = 0; i < count; ++i)
+        if (commands[i].name == command.name) return Registration::duplicate;
+    if (count == capacity) return Registration::full;
+    commands[count++] = command;
+    return Registration::ok;
+}
+
+Action Shell::help(Console& out, std::string_view, void* context) {
+    const auto& shell = *static_cast<Shell*>(context);
+    for (std::size_t i = 0; i < shell.count; ++i) {
+        const auto& cmd = shell.commands[i];
+        out.write(cmd.name);
+        out.write(" - ");
+        out.write(cmd.description);
+        out.write("\n");
     }
+    return Action::keep;
+}
+
+Action Shell::execute(std::string_view line) {
+    const auto first = line.find_first_not_of(" \t");
+    if (first == line.npos) return Action::keep;
+    line = line.substr(first, line.find_last_not_of(" \t") - first + 1);
+    const auto end = line.find_first_of(" \t");
+    const auto name = line.substr(0, end);
+    const auto start = line.find_first_not_of(" \t", end);
+    const auto args = start == line.npos ? std::string_view{} : line.substr(start);
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& cmd = commands[i];
+        if (cmd.name != name) continue;
+        if (!args.empty() && !cmd.accepts_args) {
+            port.write("Unexpected arguments. Try help.\n");
+            return Action::keep;
+        }
+        return cmd.handler(port, args, cmd.context);
+    }
+    port.write("Unknown command. Try help.\n");
     return Action::keep;
 }
 }

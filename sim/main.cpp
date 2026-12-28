@@ -13,16 +13,27 @@ struct Probe final : Console {
         if (s == brand::version) version_seen = true;
         std::fwrite(s.data(), 1, s.size(), stdout);
     }
-    void diagnostics(bool memory) override {
-        if (memory) std::printf("FreeRTOS heap available: %zu bytes\n", xPortGetFreeHeapSize());
-        else std::printf("FreeRTOS tasks: %u\n", unsigned(uxTaskGetNumberOfTasks()));
-    }
 };
+
+static Action memory(Console&, std::string_view, void*) {
+    std::printf("FreeRTOS heap available: %zu bytes\n", xPortGetFreeHeapSize());
+    return Action::keep;
+}
+static Action tasks(Console&, std::string_view, void*) {
+    std::printf("FreeRTOS tasks: %u\n", unsigned(uxTaskGetNumberOfTasks()));
+    return Action::keep;
+}
 
 static int result = 1;
 static void exercise(void*) {
     Probe console;
     Shell shell(console);
+    if (!register_system(shell) ||
+        shell.add({"ps", "Task count", tasks}) != Registration::ok ||
+        shell.add({"free", "Kernel heap", memory}) != Registration::ok) {
+        vTaskEndScheduler();
+        for (;;) {}
+    }
     osal::reset_epoch();
     shell.execute("version");
     shell.execute("ps");

@@ -8,6 +8,22 @@ def run(commands, name='eveningos'):
 
 
 class Host(unittest.TestCase):
+    def test_help(self):
+        full = run("help\n")
+        minimal = run("help\n", "minimal")
+        for name in ["ps", "free", "help", "exit", "uptime", "version", "reboot"]:
+            self.assertIn("\n" + name + " - ", minimal)
+        for name in ["service", "demo"]:
+            self.assertIn("\n" + name + " - ", full)
+            self.assertNotIn("\n" + name + " - ", minimal)
+
+    def test_bad_arguments(self):
+        out = run("demo stage now\nservice stop now\nservice\t  list\nreboot now\ndemo status\n")
+        self.assertEqual(out.count("Usage:"), 2)
+        self.assertIn("sensor [demo] healthy", out)
+        self.assertIn("confirmed=A stable", out)
+        self.assertEqual(out.count("Linux host"), 1)
+
     def test_services(self):
         out = run("service stop\nservice start\nservice restart\nservice list\n")
         self.assertEqual(out.count("[demo] stopped"), 2)
@@ -41,7 +57,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.3.0-dev'), 1)
+        self.assertEqual(out.count('0.4.0-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')
@@ -50,7 +66,7 @@ class Host(unittest.TestCase):
         self.assertRegex(out, r'\d+ ms')
 
     def test_unknown(self):
-        self.assertIn('Unknown', run('reboot now\n'))
+        self.assertIn('Unexpected arguments', run('reboot now\n'))
 
 
 if __name__ == '__main__':
