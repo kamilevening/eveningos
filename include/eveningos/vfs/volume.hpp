@@ -1,4 +1,5 @@
 #pragma once
+#include <cassert>
 #include <cstddef>
 #include <string_view>
 
@@ -36,6 +37,15 @@ struct Stream {
 // pos and length from transfer counts, including partial transfers on error.
 // Do not retain Stream references. finish must release resources even on error.
 struct Volume {
+private:
+    friend class Vfs;
+    // All mounts and I/O run on the same owning task. This is a lifetime
+    // invariant, not an inter-task lock or the backend's device mount state.
+    bool claimed = false;
+public:
+    Volume() = default;
+    Volume(const Volume&) = delete;
+    Volume& operator=(const Volume&) = delete;
     virtual Error begin(Stream&, View) { return Error::unsupported; }
     virtual Transfer pull(Stream&, char*, std::size_t) { return {Error::unsupported, 0}; }
     virtual Transfer push(Stream&, View) { return {Error::unsupported, 0}; }
@@ -46,6 +56,6 @@ struct Volume {
     // if a descendant's new relative path would exceed the supplied limit.
     virtual Error rename(View, View, std::size_t) { return Error::read_only; }
 protected:
-    ~Volume() = default;
+    ~Volume() { assert(!claimed && "A mounted volume must outlive its Vfs"); }
 };
 }

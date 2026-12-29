@@ -3,10 +3,16 @@
 #include <limits>
 
 namespace evening::vfs {
-bool Vfs::locked(View path) const {
+bool Vfs::locked(View path, bool path_read) const {
     for (const auto& file : files) {
         if (!file.stream.owner) continue;
         View key{file.name.data(), file.length};
+        // A callback read may coexist with a reader. Writers keep the path
+        // exclusive even after flush, since a subsequent write may be buffered.
+        if (path_read) {
+            if (key == path && file.stream.mode != Mode::read) return true;
+            continue;
+        }
         if (key == path || (key.size() > path.size() && key[path.size()] == '/' &&
                             key.substr(0, path.size()) == path)) return true;
     }

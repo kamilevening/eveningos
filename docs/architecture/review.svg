@@ -1,32 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><title>Design review   /   What to tighten next</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><title>Design review   /   Storage ownership</title>
 <rect x="0" y="0" width="1500" height="1000" rx="0" fill="#F6F9FB"/>
 <rect x="0" y="0" width="1500" height="9" rx="0" fill="#006E63"/>
 <text x="54" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#006E63">EVENINGOS    /    ENGINEERING NOTES</text>
-<text x="480" y="54" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">v0.5.3-dev     •     e5420ee</text>
+<text x="480" y="54" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">v0.5.3-dev     •     VFS ownership</text>
 <text x="1360" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#455F71">04 / 04</text>
-<text x="52" y="111" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#132E42">Design review   /   What to tighten next</text>
-<text x="54" y="148" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="21" fill="#455F71">Two behaviours reproduced with the current code and two design constraints to account for before adding persistent settings.</text>
+<text x="52" y="111" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#132E42">Design review   /   Storage ownership</text>
+<text x="54" y="148" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="21" fill="#455F71">Mount and read rules apply across filesystem modules. Handle lifetimes and configuration recovery remain application concerns.</text>
 <rect x="54" y="185" width="1392" height="164" rx="12" fill="#FFFFFF"/>
-<rect x="54" y="195" width="6" height="144" rx="0" fill="#A74418"/>
-<text x="80" y="227" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#A74418">01   REPRODUCED</text>
-<text x="337" y="227" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="24" fill="#132E42">One RAM volume can be mounted by two VFS instances</text>
-<text x="337" y="263" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">With a single RAM node, A opened x. B removed x and created y. Writing through A’s old handle changed y.</text>
-<text x="337" y="294" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">This violates the documented single-mount rule. Vfs::mount checks only its own table.</text>
-<text x="337" y="325" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#A74418">Guard volume ownership at mount and release it at teardown. Test node reuse across two VFS instances.</text>
+<rect x="54" y="195" width="6" height="144" rx="0" fill="#006E63"/>
+<text x="80" y="227" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#006E63">A volume belongs to one VFS at a time</text>
+<text x="337" y="227" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="24" fill="#132E42">A volume belongs to one VFS at a time</text>
+<text x="337" y="263" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">Previously, two VFS instances could share a RAM node. Deleting and reusing it exposed a stale handle.</text>
+<text x="337" y="294" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">A second VFS now gets Error::busy. Destroying the owner releases the volume for a later mount.</text>
+<text x="337" y="325" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#006E63">The claim applies to a volume object. Use a single backend object per device and one owning task.</text>
 <rect x="54" y="370" width="1392" height="164" rx="12" fill="#FFFFFF"/>
-<rect x="54" y="380" width="6" height="144" rx="0" fill="#A74418"/>
-<text x="80" y="412" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#A74418">02   REPRODUCED</text>
-<text x="337" y="412" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="24" fill="#132E42">Path reads can disagree while an update handle is open</text>
-<text x="337" y="448" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">After replacing “old” with “new”, Vfs::read returned “new” on RAM and “old” on LittleFS before flush.</text>
-<text x="337" y="479" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">Both returned “new” after flush. File locks currently cover opens and mutations, but allow callback reads.</text>
-<text x="337" y="510" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#A74418">Define visibility explicitly. A simple policy is to return Error::busy while a writer holds the path.</text>
+<rect x="54" y="380" width="6" height="144" rx="0" fill="#006E63"/>
+<text x="80" y="412" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#006E63">Open writers exclude callback reads</text>
+<text x="337" y="412" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="24" fill="#132E42">Open writers exclude callback reads</text>
+<text x="337" y="448" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">Before flush, RAM exposed the new bytes while LittleFS exposed the last committed version.</text>
+<text x="337" y="479" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">Path reads now return Error::busy until the writer closes. Read-only handles still permit callback reads.</text>
+<text x="337" y="510" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#006E63">Regression tests cover both backends, aliases, all three writer modes and reads after flush.</text>
 <rect x="54" y="555" width="1392" height="164" rx="12" fill="#FFFFFF"/>
 <rect x="54" y="565" width="6" height="144" rx="0" fill="#235BA1"/>
 <text x="80" y="597" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#235BA1">03   LIFETIME</text>
 <text x="337" y="597" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="24" fill="#132E42">A File can escape the Vfs that owns its slot</text>
 <text x="337" y="633" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">File keeps a raw Stream pointer. Its destructor calls close(), which needs a live Vfs and mounted volume.</text>
 <text x="337" y="664" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#455F71">Returning a handle from a function with a local Vfs would leave a dangling pointer. No such use was observed.</text>
-<text x="337" y="695" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#235BA1">Document the boundary at open(). Add a debug-only teardown check for outstanding handles.</text>
+<text x="337" y="695" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#235BA1">Debug builds check teardown order. In every build, close handles before destroying the VFS.</text>
 <rect x="54" y="740" width="1392" height="164" rx="12" fill="#FFFFFF"/>
 <rect x="54" y="750" width="6" height="144" rx="0" fill="#006E63"/>
 <text x="80" y="782" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="18" fill="#006E63">04   PERSISTENCE</text>

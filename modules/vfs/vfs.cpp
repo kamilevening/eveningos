@@ -31,11 +31,24 @@ static bool valid(View name) {
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == View::npos;
 }
 
+Vfs::~Vfs() {
+#ifndef NDEBUG
+    for (const auto& file : files)
+        assert(!file.stream.owner && "A File must not outlive its Vfs");
+#endif
+    for (const auto& m : mounts)
+        if (m.volume) m.volume->claimed = false;
+}
+
 Error Vfs::mount(View name, Volume& volume) {
     if (!valid(name)) return Error::invalid;
     if (name.size() >= mounts.front().name.size()) return Error::too_long;
     for (auto& m : mounts) {
         if (!m.volume) {
+            // Claim only once all local checks have passed. Failed mounts
+            // must leave both the slot and the volume available for retry.
+            if (volume.claimed) return Error::busy;
+            volume.claimed = true;
             std::copy(name.begin(), name.end(), m.name.begin());
             m.volume = &volume;
             return Error::ok;
@@ -116,6 +129,7 @@ Error Vfs::access(Op op, View path, View data, Output out) {
     }
     if (p.relative().empty() && op != Op::list && op != Op::directory)
         return op == Op::read ? Error::is_dir : Error::read_only;
+    if (op == Op::read && locked(p.full(), true)) return Error::busy;
     if ((op == Op::remove || op == Op::write || op == Op::touch) && locked(p.full()))
         return Error::busy;
     if (op == Op::remove && busy(p.full())) return Error::busy;

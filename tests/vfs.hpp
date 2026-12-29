@@ -8,6 +8,7 @@ inline int check_vfs() {
     using namespace evening::vfs;
     RamVolume<3, 5> ram;
     RamVolume<1, 8> other;
+    RamVolume<1, 1> c, d, e;
     Vfs fs;
     if (fs.mount("data", ram) != Error::ok ||
         fs.mount("data", other) != Error::exists ||
@@ -51,10 +52,12 @@ inline int check_vfs() {
     if (fs.move("a/new", "a/b/missing/") != Error::missing ||
         fs.move("a/new", "a/new") != Error::exists ||
         fs.move("a/new", ".") != Error::ok || fs.touch("a/b") != Error::is_dir) return 16;
-    RamVolume<1, 1> c, d, e;
     if (fs.mount("..", c) != Error::invalid || fs.mount("0123456789abcdef", c) != Error::too_long ||
         fs.mount("c", c) != Error::ok || fs.mount("d", d) != Error::ok ||
         fs.mount("e", e) != Error::full) return 17;
+    // A full table must not acquire the rejected volume.
+    Vfs retry;
+    if (retry.mount("e", e) != Error::ok) return 73;
     RamVolume<2,8> stream_ram;
     Vfs isolated;
     if (isolated.mount("ram",stream_ram)!=Error::ok || isolated.cd("/ram")!=Error::ok) return 30;

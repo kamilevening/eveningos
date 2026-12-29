@@ -43,6 +43,7 @@ int main(int argc, char** argv) {
     if (int error = check_failures()) return error;
     Null out;
     Shell shell(out);
+    vfs::RamVolume<vfs::Vfs::max_open+1, 4> ram;
     vfs::Vfs fs;
     if (shell.add({"rm", "existing", noop}) != Registration::ok ||
         vfs::install(shell, fs) != Registration::duplicate ||
@@ -50,7 +51,6 @@ int main(int argc, char** argv) {
     if (vfs::message(vfs::Error::io) != "I/O error" ||
         vfs::message(vfs::Error::too_large) != "file too large" ||
         vfs::message(vfs::Error::ok) != "ok") return 18;
-    vfs::RamVolume<vfs::Vfs::max_open+1, 4> ram;
     if (fs.mount("data",ram)!=vfs::Error::ok || fs.cd("data")!=vfs::Error::ok) return 31;
     {
         std::array<vfs::File, vfs::Vfs::max_open> handles;

@@ -265,7 +265,21 @@ evening::vfs::Error append_record(evening::vfs::Vfs& fs, evening::vfs::View reco
 
 `seek(offset)` accepts absolute offsets from zero through `size()`. Check the error and byte count on every transfer. A successful read can return data and set `eof` together. `tell()` advances by the transferred count. RAM writes exceeding capacity fail without changing the data.
 
-Each VFS has four fixed slots by default. Set `-DEVENINGOS_OPEN_FILES=1` for a smaller build. Exhaustion returns `Error::handles` before opening or truncating a file. A live handle blocks a second open, path-based mutations of that file and moves or removal of its ancestors. Use one owning task and mount a volume in only one VFS at a time.
+Each VFS has four fixed slots by default. Set `-DEVENINGOS_OPEN_FILES=1` for a smaller build. Exhaustion returns `Error::handles` before opening or truncating a file. A live handle blocks a second open, path-based mutations of that file and moves or removal of its ancestors. A callback read through `Vfs::read` (including shell `cat`) returns `Error::busy` while an update, truncate or append handle owns the same canonical path. This includes the interval after `flush()` and before `close()`. Callback reads alongside a read-only handle remain valid.
+
+Declare volumes before the VFS so they are destroyed last. A successful mount
+claims the volume object until VFS destruction, even when no files are open.
+A duplicate in the same VFS returns `Error::exists`. Another VFS cannot mount
+the object and returns `Error::busy` for an otherwise available slot.
+An unsuccessful mount does not claim the volume. VFS teardown releases this
+claim without formatting, resetting or unmounting the backend device.
+
+Volumes are now non-copyable. Rebuild consumers and keep each volume at a
+stable address. Debug assertions catch a volume destroyed before its VFS or
+a VFS destroyed with outstanding handles. Release builds still require this
+lifetime order. Use one owning task and one backend object per physical
+device. The claim does not detect distinct objects sharing storage or provide
+thread synchronisation.
 
 A move transfers ownership. Keep the VFS and volume alive until all handles close. Destruction closes automatically. Call `flush()` to synchronise and `close()` explicitly to observe final errors. Close releases the slot even on failure. See [stream tests](tests/streams.hpp) and [backend hooks](include/eveningos/vfs/volume.hpp).
 

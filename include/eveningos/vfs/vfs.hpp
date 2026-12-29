@@ -9,13 +9,16 @@ namespace evening::vfs {
 class Vfs {
 public:
     Vfs() = default;
+    ~Vfs();
     Vfs(const Vfs&) = delete;
     Vfs& operator=(const Vfs&) = delete;
     static constexpr std::size_t max_open = EVENINGOS_OPEN_FILES;
     static_assert(max_open > 0);
+    // Close all returned files before this Vfs is destroyed.
     [[nodiscard]] File open(View path, Mode mode = Mode::read);
     static constexpr std::size_t max_path = 80;
     static constexpr std::size_t max_mounts = 4;
+    // Mounts borrow volumes exclusively until this Vfs is destroyed.
     [[nodiscard]] Error mount(View name, Volume& volume);
     View cwd() const { return {current.data(), length}; }
     [[nodiscard]] Error cd(View path);
@@ -44,7 +47,7 @@ private:
         std::size_t length = 0;
     };
     std::array<Slot, max_open> files{};
-    bool locked(View path) const;
+    bool locked(View path, bool path_read = false) const;
     struct Mount {
         std::array<char, 16> name{};
         Volume* volume = nullptr;
