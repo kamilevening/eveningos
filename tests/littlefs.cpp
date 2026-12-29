@@ -1,3 +1,4 @@
+#include "file_model.hpp"
 #include "memory_flash.hpp"
 #include <eveningos/littlefs/volume.hpp>
 #include <array>
@@ -119,6 +120,45 @@ bool capacity() {
     return true;
 }
 
+bool durability() {
+    MemoryFlash dev;
+    LittleVolume volume;
+    Vfs fs;
+    CHECK(volume.format(dev) == Error::ok && volume.mount(dev) == Error::ok);
+    CHECK(fs.mount("f", volume) == Error::ok);
+    auto writer = fs.open("/f/log", Mode::truncate);
+    const std::string record(4100, 'r');
+    CHECK(writer && writer.write(record).count == record.size());
+    CHECK(writer.flush() == Error::ok);
+    // The copied medium must stand on its own while the original stays open.
+    MemoryFlash saved = dev;
+    LittleVolume recovered;
+    Vfs reboot;
+    CHECK(recovered.mount(saved) == Error::ok && reboot.mount("f", recovered) == Error::ok);
+    CHECK(contents(reboot, "/f/log", record));
+    CHECK(writer.write("tail").count == 4 && writer.close() == Error::ok);
+    CHECK(contents(fs, "/f/log", record + "tail"));
+    CHECK(contents(reboot, "/f/log", record));
+    return true;
+}
+
+bool model() {
+    MemoryFlash dev;
+    std::string expected;
+    {
+        LittleVolume volume;
+        Vfs fs;
+        CHECK(volume.format(dev) == Error::ok && volume.mount(dev) == Error::ok);
+        CHECK(fs.mount("f", volume) == Error::ok);
+        CHECK(validation::file_model(fs, expected));
+    }
+    LittleVolume volume;
+    Vfs fs;
+    CHECK(volume.mount(dev) == Error::ok && fs.mount("f", volume) == Error::ok);
+    CHECK(contents(fs, "/f/blob", expected));
+    return true;
+}
+
 bool paths() {
     MemoryFlash dev;
     LittleVolume volume;
@@ -146,6 +186,8 @@ int main(int argc, char** argv) {
     if (test == "failures") return !failures();
     if (test == "interrupted") return !interrupted();
     if (test == "capacity") return !capacity();
+    if (test == "durability") return !durability();
+    if (test == "model") return !model();
     if (test == "paths") return !paths();
     return 2;
 }

@@ -197,11 +197,21 @@ The host suite checks image locking, invalid geometry, failed device reads
 and syncs, full storage, directory rename limits and persistence across
 process restarts.
 
-The interruption test snapshots the simulated medium after the first
-successful program operation of a multi-block replacement. A fresh mount
-must see the old committed contents. This covers one interruption point.
-It does not simulate a torn program operation or validate real hardware.
-The FreeRTOS probe uses the same memory device for a separate remount test.
+The host suite runs the same 512 deterministic file operations on RAM and
+LittleFS. It checks reads, writes, append, seek, flush and reopen against a
+byte string. LittleFS also gets a final remount check. A separate test mounts
+a snapshot taken immediately after flush while the writer is still open.
+
+For a multi-block file replacement, `littlefs_power_loss` mounts independent
+snapshots after each erase, halfway through each program and after each
+program. The recovered file must match either complete version and an
+unrelated file must survive. Run `ctest --test-dir build -V -R littlefs_power_loss`
+to see counts for your cache configuration. This simulates one pattern of
+partial programming. It cannot validate physical flash timing or voltage loss.
+
+The service tests cover rollback with a shared dependency. The trial tests
+check all three operations in each of six A/B states. These host-only tests
+do not increase firmware storage requirements.
 
 ## File handles in 0.5.2
 

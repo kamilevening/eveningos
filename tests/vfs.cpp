@@ -1,3 +1,4 @@
+#include "file_model.hpp"
 #include <cstdio>
 #include "vfs.hpp"
 using namespace evening;
@@ -31,7 +32,14 @@ int check_failures() {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && vfs::View(argv[1]) == "model") {
+        vfs::RamVolume<1, 16384> ram;
+        vfs::Vfs fs;
+        std::string expected;
+        return fs.mount("f", ram) != vfs::Error::ok || !validation::file_model(fs, expected);
+    }
+    if (argc != 1) return 2;
     if (int error = check_failures()) return error;
     Null out;
     Shell shell(out);
