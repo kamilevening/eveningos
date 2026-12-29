@@ -1,5 +1,6 @@
 #include <eveningos/branding.hpp>
 #include <eveningos/shell.hpp>
+#include <eveningos/system/commands.hpp>
 #include "host.hpp"
 #include <cstdio>
 #include <sys/resource.h>

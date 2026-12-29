@@ -87,7 +87,7 @@ rm archive
 
 ### Integration
 
-The Linux build includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link the required filesystem targets below. Link `eveningos_shell_vfs` for VFS commands. ProcVolume needs the OSAL uptime provider.
+The Linux build includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link the required filesystem targets below. Link `eveningos_vfs_commands` for VFS commands. ProcVolume needs the OSAL uptime provider.
 
 ```cpp
 #include <eveningos/ram/volume.hpp>
@@ -261,7 +261,7 @@ A move transfers ownership. Keep the VFS and volume alive until all handles clos
 
 ## Adding a command
 
-Link `eveningos_shell` for the shell. It starts with `help` only. Register the system group explicitly if you want `version`, `uptime`, `echo`, `reboot` and `exit`. Platform code registers `ps` and `free` independently.
+Link `eveningos_shell` for the shell. It starts with `help` only. Link `eveningos_system_commands` and call `register_system(shell)` from `<eveningos/system/commands.hpp>` for `version`, `uptime`, `echo`, `reboot` and `exit`. Platform code registers `ps` and `free` independently.
 
 Each command type defines its help entry and behaviour together. This example counts requests and echoes the target that would be calibrated.
 
@@ -286,9 +286,9 @@ Registration install(Shell& shell, int& calls) {
 
 Call `install(shell, calls)` once and check for `Registration::ok`. Then `shell.execute("calibrate left motor")` passes `"left motor"` to the handler. The mutable context must stay alive at a stable address for the session. Binding produces the same descriptor as a plain function callback. The shell stores no command instance. Existing callbacks remain supported.
 
-Stateless commands use `Command::bind<T>()` and define `static Action execute(Console&, std::string_view)`. See `Echo` in [the system commands](modules/shell/system.cpp). The same descriptor supports both signatures.
+Stateless commands use `Command::bind<T>()` and define `static Action execute(Console&, std::string_view)`. See `Echo` in [the system commands](modules/system/commands.cpp). The same descriptor supports both signatures.
 
-For a group, list bound descriptors in a `Command` array and call `shell.add_group` once. See [the VFS commands](modules/shell/vfs.cpp). Add one type and one registration entry per new command. No dispatcher edits are required.
+For a group, list bound descriptors in a `Command` array and call `shell.add_group` once. See [the VFS commands](modules/vfs/commands.cpp). Add one type and one registration entry per new command. No dispatcher edits are required.
 
 By default each shell holds 24 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
 
@@ -305,7 +305,7 @@ The shell copies descriptors into fixed storage. Keep names, descriptions and an
 | `service enable NAME` / `service disable NAME` | Change autostart only. Disabled services can still start manually or as dependencies |
 | `service start` / `service stop` / `service restart` | Start enabled services and dependencies, stop all, or stop all and start enabled services |
 
-To register service commands, include `<eveningos/services/commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
+For service commands, link `eveningos_service_commands`, include `<eveningos/services/commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
 
 The portable header `include/eveningos/services/registry.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops only services newly started by that call in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
 

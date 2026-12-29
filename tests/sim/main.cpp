@@ -9,6 +9,7 @@
 #include <eveningos/runtime.hpp>
 #include <eveningos/osal.hpp>
 #include <eveningos/shell.hpp>
+#include <eveningos/system/commands.hpp>
 #include "FreeRTOS.h"
 #include "task.h"
 #include <cstdio>

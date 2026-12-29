@@ -1,4 +1,5 @@
 #include <eveningos/services/commands.hpp>
+#include <eveningos/system/commands.hpp>
 #include <cstdio>
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/commands.hpp>

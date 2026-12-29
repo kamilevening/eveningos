@@ -85,6 +85,4 @@ private:
     std::size_t count = 0;
     struct Help;
 };
-
-[[nodiscard]] bool register_system(Shell& shell);
 }
