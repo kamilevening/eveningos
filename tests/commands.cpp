@@ -2,7 +2,7 @@
 #include <eveningos/system/commands.hpp>
 #include <cstdio>
 #ifdef EVENINGOS_WITH_VFS
-#include <vfs/commands.hpp>
+#include <eveningos/vfs/commands.hpp>
 #endif
 #include <eveningos/runtime.hpp>
 #include <string>

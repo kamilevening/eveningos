@@ -1,4 +1,4 @@
-#include "commands.hpp"
+#include <eveningos/vfs/commands.hpp>
 
 namespace evening::vfs {
 namespace {

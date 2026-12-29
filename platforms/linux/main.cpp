@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 #ifdef EVENINGOS_WITH_VFS
-#include <vfs/commands.hpp>
+#include <eveningos/vfs/commands.hpp>
 #endif
 using namespace evening;
 class LinuxPort final : public Console {

@@ -13,8 +13,8 @@ std::uint64_t uptime_ms() { return 42; }
 #if __has_include(<eveningos/services/commands.hpp>)
 #include <eveningos/services/commands.hpp>
 #endif
-#if __has_include(<vfs/commands.hpp>)
-#include <vfs/commands.hpp>
+#if __has_include(<eveningos/vfs/commands.hpp>)
+#include <eveningos/vfs/commands.hpp>
 #endif
 
 using namespace evening;
@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
 #if __has_include(<eveningos/services/commands.hpp>)
     Services<1> registry;
 #endif
-#if __has_include(<vfs/commands.hpp>)
+#if __has_include(<eveningos/vfs/commands.hpp>)
     vfs::Vfs fs;
 #endif
     Capture out;
@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
     shell.execute("service status absent");
     if (out.text != "Unknown service: absent\n") return 6;
 #endif
-#if __has_include(<vfs/commands.hpp>)
+#if __has_include(<eveningos/vfs/commands.hpp>)
     if (module != "vfs_commands" || vfs::install(shell, fs) != Registration::ok) return 7;
     shell.execute("pwd");
     if (out.text != "/\n") return 8;
