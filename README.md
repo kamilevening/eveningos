@@ -89,22 +89,32 @@ A new backend implements `Volume::access` with a canonical mount-relative path. 
 
 The shell only installs `help`. Register the system group explicitly if you want `version`, `uptime`, `reboot` and `exit`. Platform code registers `ps` and `free` independently. The Linux demo adds `service` and `demo`. All these commands use the same public API.
 
+Each command type defines its help entry and behaviour together. This example counts requests and echoes the target that would be calibrated.
+
 ```cpp
 #include <eveningos/shell.hpp>
+using namespace evening;
 
-evening::Action echo(evening::Console& out, std::string_view args, void*) {
-    out.write(args);
-    out.write("\n");
-    return evening::Action::keep;
-}
+struct Calibrate {
+    static constexpr CommandSpec spec{"calibrate", "Calibrate motor", true};
 
-bool install(evening::Shell& shell) {
-    return shell.add({"echo", "Print text", echo, nullptr, true})
-        == evening::Registration::ok;
+    static Action execute(int& calls, Console& out, std::string_view target) {
+        ++calls;
+        out.write(target);
+        return Action::keep;
+    }
+};
+
+Registration install(Shell& shell, int& calls) {
+    return shell.add(Command::bind<Calibrate>(calls));
 }
 ```
 
-Call `install(shell)` before accepting input. Check every registration result. By default each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
+Call `install(shell, calls)` once and check for `Registration::ok`. Then `shell.execute("calibrate left motor")` passes `"left motor"` to the handler. The mutable context must stay alive at a stable address for the session. Binding produces the same descriptor as a plain function callback. The shell stores no command instance. Existing callbacks remain supported.
+
+For a group, list bound descriptors in a `Command` array and call `shell.add_group` once. See [the VFS commands](modules/vfs/commands.cpp). Add one type and one registration entry per new command. No dispatcher edits are required.
+
+By default each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
 
 The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
 

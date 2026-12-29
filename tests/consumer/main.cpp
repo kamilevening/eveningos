@@ -2,23 +2,32 @@
 
 using namespace evening;
 struct Capture final : Console {
-    bool seen = false;
-    void write(std::string_view bytes) override { seen = bytes == "left motor"; }
+    std::string_view last;
+    void write(std::string_view bytes) override { last = bytes; }
 };
 
 // Application command without a platform clock or system commands.
-Action calibrate(Console& out, std::string_view target, void* context) {
-    ++*static_cast<int*>(context);
-    out.write(target);
-    return Action::keep;
-}
+struct Calibrate {
+    static constexpr CommandSpec spec{"calibrate", "Calibrate motor", true};
+
+    static Action execute(int& calls, Console& out, std::string_view target) {
+        ++calls;
+        out.write(target);
+        return Action::keep;
+    }
+};
 
 int main() {
     Capture capture;
     int calls = 0;
     Shell shell(capture);
-    if (shell.add({"calibrate", "Calibrate motor", calibrate, &calls, true}) != Registration::ok)
-        return 1;
+    if (shell.add(Command::bind<Calibrate>(calls)) != Registration::ok) return 1;
+    int other = 0;
+    if (shell.add(Command::bind<Calibrate>(other)) != Registration::duplicate) return 2;
     shell.execute("calibrate left motor");
-    return capture.seen && calls == 1 ? 0 : 2;
+    if (capture.last != "left motor" || calls != 1 || other != 0) return 3;
+    Shell second(capture);
+    if (second.add(Command::bind<Calibrate>(other)) != Registration::ok) return 4;
+    second.execute("calibrate right motor");
+    return capture.last == "right motor" && calls == 1 && other == 1 ? 0 : 5;
 }

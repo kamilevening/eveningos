@@ -16,12 +16,30 @@ protected:
 enum class Action { keep, reset, quit };
 using Handler = Action (*)(Console&, std::string_view args, void* context);
 
+struct CommandSpec {
+    std::string_view name;
+    std::string_view description;
+    bool accepts_args = false;
+};
+
 struct Command {
     std::string_view name;
     std::string_view description;
     Handler handler;
     void* context = nullptr;
     bool accepts_args = false;
+
+    // Bind an existing context without storing an additional command object.
+    // The caller keeps it alive at a stable address for the shell session.
+    template<class T, class Context>
+    static Command bind(Context& state) {
+        constexpr CommandSpec spec = T::spec;
+        return {spec.name, spec.description,
+                [](Console& out, std::string_view args, void* ptr) -> Action {
+                    return T::execute(*static_cast<Context*>(ptr), out, args);
+                },
+                &state, spec.accepts_args};
+    }
 };
 
 enum class Registration { ok, invalid, duplicate, full };
