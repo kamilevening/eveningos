@@ -1,6 +1,21 @@
-# EveningOS 0.5.0-dev · Linux and FreeRTOS
+# EveningOS 0.5.1-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
+
+## Upgrading from 0.5.0
+
+Use a fresh build directory or run `make clean` before building. The previous CMake cache may still limit the shell to 16 slots. The full demo uses 19 of the new default of 24. Without the filesystem the demo needs 10.
+
+| Previous header under `eveningos/` | New header |
+|---|---|
+| `vfs.hpp` | `vfs/vfs.hpp` or just `vfs/volume.hpp` for backend interfaces |
+| `vfs_commands.hpp` | `vfs/commands.hpp` |
+| `ram_volume.hpp` | `ram/volume.hpp` |
+| `proc_volume.hpp` | `proc/volume.hpp` |
+| `services.hpp` | `services/registry.hpp` |
+| `service_commands.hpp` | `services/commands.hpp` |
+
+Include paths changed. The public C++ namespaces are unchanged. Custom volumes must handle `Op::touch` and may implement `Volume::rename`. The default rename reports read-only. Rebuild all consumers.
 
 ## WSL quick start
 
@@ -41,12 +56,16 @@ cd /data
 mkdir logs
 cd logs
 pwd
+echo Recording status
+touch first.txt
 write first.txt motor enabled
-cat first.txt
-ls ..
-rm first.txt
+touch first.txt
+mv first.txt status.txt
 cd ..
-rm logs
+mv logs archive
+cat archive/status.txt
+rm archive/status.txt
+rm archive
 ```
 
 - `/data` uses RAM. Files survive the demo's logical reboot, which resets the working directory to root. Exiting the process loses all files. Nothing is written to flash or disk.
@@ -54,13 +73,19 @@ rm logs
 - `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining nonempty text on that line. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
 - Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards, quoting or redirection.
 
+### File operations
+
+- `touch FILE` creates an empty file or preserves the existing contents. The RAM backend does not store timestamps.
+- `mv SOURCE DEST` accepts either a new path or an existing directory. A trailing slash on the destination requires an existing directory. Moves stay on one volume and refuse overwrites, moving a directory into itself, or moving the working directory or its ancestors. Before renaming a tree the RAM backend checks every resulting path. It reuses the existing slots, including on a full volume.
+- `echo [TEXT]` prints text with a newline on any build with system commands. It treats `>` literally. Use `write FILE TEXT` to save text.
+
 ### Integration
 
 The Linux demo includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link `eveningos_vfs`. Plain RAM access needs neither a shell instance nor a clock. ProcVolume needs the OSAL uptime provider.
 
 ```cpp
-#include <eveningos/ram_volume.hpp>
-#include <eveningos/vfs_commands.hpp>
+#include <eveningos/ram/volume.hpp>
+#include <eveningos/vfs/commands.hpp>
 
 bool install_storage(evening::Shell& shell) {
     using namespace evening::vfs;
@@ -79,15 +104,15 @@ Call once before dispatch. Keep mounted volumes alive longer than the VFS, and t
 | Input and resolved path | 80 bytes each |
 | RAM nodes per demo volume | 12 files and directories combined |
 | RAM payload per file | 256 bytes, reserved per node |
-| Shell slots | 16 including 7 filesystem commands |
+| Shell slots | 24 including 9 filesystem commands in the demo |
 
-The full demo fills the default registry. Use `cmake -S . -B build/custom -DEVENINGOS_COMMAND_CAPACITY=24` for extra commands. All targets linking the core inherit the same capacity. A failed VFS registration rolls back its entire command group.
+The full demo leaves five slots available. Use `cmake -S . -B build/custom -DEVENINGOS_COMMAND_CAPACITY=32` for extra commands. All targets linking the core inherit the same capacity. A failed VFS registration rolls back its entire command group.
 
 A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. No persistent storage driver, open file handles, access control or flash recovery is included.
 
 ## Adding a command
 
-The shell only installs `help`. Register the system group explicitly if you want `version`, `uptime`, `reboot` and `exit`. Platform code registers `ps` and `free` independently. The Linux demo adds `service` and `demo`. All these commands use the same public API.
+The shell only installs `help`. Register the system group explicitly if you want `version`, `uptime`, `echo`, `reboot` and `exit`. Platform code registers `ps` and `free` independently. The Linux demo adds `service` and `demo`. All these commands use the same public API.
 
 Each command type defines its help entry and behaviour together. This example counts requests and echoes the target that would be calibrated.
 
@@ -112,9 +137,11 @@ Registration install(Shell& shell, int& calls) {
 
 Call `install(shell, calls)` once and check for `Registration::ok`. Then `shell.execute("calibrate left motor")` passes `"left motor"` to the handler. The mutable context must stay alive at a stable address for the session. Binding produces the same descriptor as a plain function callback. The shell stores no command instance. Existing callbacks remain supported.
 
+Stateless commands use `Command::bind<T>()` and define `static Action execute(Console&, std::string_view)`. See `Echo` in [the system commands](core/system.cpp). The same descriptor supports both signatures.
+
 For a group, list bound descriptors in a `Command` array and call `shell.add_group` once. See [the VFS commands](modules/vfs/commands.cpp). Add one type and one registration entry per new command. No dispatcher edits are required.
 
-By default each shell holds 16 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
+By default each shell holds 24 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
 
 The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
 
@@ -152,9 +179,9 @@ The first stop reports `In use by telemetry`. Disabling telemetry changes only t
 
 Flags survive the demo's logical reboot in RAM. Exit clears them. There is no persistent storage yet.
 
-To use this outside the demo, include `<eveningos/service_commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
+To use this outside the demo, include `<eveningos/services/commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
 
-The portable header `include/eveningos/services.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops only services newly started by that call in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
+The portable header `include/eveningos/services/registry.hpp` provides `evening::Services<N>`. Supply long-lived names and service instances, up to three direct dependencies each. One task owns the registry. Keep callbacks non-reentrant. Graph errors prevent startup. On failure the manager stops only services newly started by that call in reverse order. A service whose start returns false cleans up its own partial work. Health checks run at start and on inspection. Explicitly stop before destroying services. Recovery after a runtime fault is manual.
 
 ## Custom device branding
 

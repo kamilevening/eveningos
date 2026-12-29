@@ -1,3 +1,4 @@
+#include <eveningos/services/commands.hpp>
 #include <cstdio>
 #include <eveningos/shell.hpp>
 #include <eveningos/osal.hpp>
@@ -18,7 +19,31 @@ static Action echo(Console& out, std::string_view args, void*) {
     return Action::keep;
 }
 
+struct Failing final : Service {
+    bool start() override { return false; }
+    bool healthy() const override { return false; }
+    void stop() override {}
+};
+
+static bool check_service_errors() {
+    Capture out;
+    Failing a, b;
+    Services<2> services;
+    Shell shell(out);
+    if (!services.add("a", a, {&b}) ||
+        register_services(shell, services) != Registration::ok) return false;
+    shell.execute("service start a");
+    if (!services.add("b", b, {&a})) return false;
+    shell.execute("service start");
+    Services<1> single;
+    Shell other(out);
+    if (!single.add("bad", a) || register_services(other, single) != Registration::ok) return false;
+    other.execute("service start bad");
+    return out.text == "Missing dependency\nDependency cycle\nStartup failed: bad\n";
+}
+
 int main() {
+    if (!check_service_errors()) return 15;
     Capture out;
     Shell shell(out);
     if (shell.add({"help", "shadow", echo}) != Registration::duplicate) return 1;
@@ -49,5 +74,12 @@ int main() {
     if (out.text != "18446744073709551615 ms\n") return 10;
     if (second.execute("exit now") != Action::keep ||
         second.execute("reboot now") != Action::keep) return 11;
+    Shell limited(out);
+    for (std::size_t i = 0; i < Shell::capacity - 4; ++i) {
+        std::snprintf(names[i], sizeof names[i], "limited%zu", i);
+        if (limited.add({names[i], "reserved", echo}) != Registration::ok) return 12;
+    }
+    if (register_system(limited)) return 13;
+    if (limited.add({"version", "available after rollback", echo}) != Registration::ok) return 14;
     return 0;
 }

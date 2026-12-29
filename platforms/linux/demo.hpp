@@ -1,5 +1,5 @@
 #pragma once
-#include <eveningos/service_commands.hpp>
+#include <eveningos/services/commands.hpp>
 #include <eveningos/trial.hpp>
 #include <eveningos/shell.hpp>
 
@@ -32,23 +32,25 @@ public:
     }
     bool install(Shell& shell) {
         return register_services(shell, registry) == Registration::ok &&
-               shell.add({"demo", "A/B model: status | stage | confirm", update, this, true}) == Registration::ok;
+               shell.add(Command::bind<Update>(*this)) == Registration::ok;
     }
 private:
     Trial trial;
-    static Action update(Console& out, std::string_view arg, void* self) {
-        auto& demo = *static_cast<Demo*>(self);
-        if (arg == "stage") {
-            if (!demo.trial.stage()) out.write("Busy: image already pending\n");
-        } else if (arg == "confirm") {
-            if (!demo.trial.confirm()) out.write("No running trial\n");
-        } else if (arg != "status") {
-            out.write("Usage: demo status | stage | confirm\n");
+    struct Update {
+        static constexpr CommandSpec spec{"demo", "A/B model: status | stage | confirm", true};
+        static Action execute(Demo& demo, Console& out, std::string_view arg) {
+            if (arg == "stage") {
+                if (!demo.trial.stage()) out.write("Busy: image already pending\n");
+            } else if (arg == "confirm") {
+                if (!demo.trial.confirm()) out.write("No running trial\n");
+            } else if (arg != "status") {
+                out.write("Usage: demo status | stage | confirm\n");
+                return Action::keep;
+            }
+            demo.status(out);
             return Action::keep;
         }
-        demo.status(out);
-        return Action::keep;
-    }
+    };
 
     void status(Console& out) const {
         const char slots[]{trial.running(), trial.confirmed()};

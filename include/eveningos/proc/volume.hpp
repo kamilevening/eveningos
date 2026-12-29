@@ -1,5 +1,5 @@
 #pragma once
-#include "vfs.hpp"
+#include <eveningos/vfs/volume.hpp>
 
 namespace evening::vfs {
 class ProcVolume final : public Volume {

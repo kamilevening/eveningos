@@ -1,4 +1,4 @@
-#include <eveningos/vfs_commands.hpp>
+#include <eveningos/vfs/commands.hpp>
 
 namespace evening::vfs {
 namespace {
@@ -73,6 +73,28 @@ struct Write {
     }
 };
 
+struct Touch {
+    static constexpr CommandSpec spec{"touch", "FILE  Create if absent", true};
+
+    static Action execute(Vfs& fs, Console& out, View args) {
+        return report(out, fs.touch(args));
+    }
+};
+
+struct Move {
+    static constexpr CommandSpec spec{"mv", "SOURCE DEST  Move without overwrite", true};
+
+    static Action execute(Vfs& fs, Console& out, View args) {
+        const auto split = args.find_first_of(" \t");
+        const auto start = args.find_first_not_of(" \t", split);
+        if (start == View::npos || args.find_first_of(" \t", start) != View::npos) {
+            out.write("Usage: mv SOURCE DEST\n");
+            return Action::keep;
+        }
+        return report(out, fs.move(args.substr(0, split), args.substr(start)));
+    }
+};
+
 struct Rm {
     static constexpr CommandSpec spec{"rm", "PATH  Remove file or empty directory", true};
 
@@ -90,6 +112,8 @@ Registration install(Shell& shell, Vfs& fs) {
         Command::bind<Mkdir>(fs),
         Command::bind<Cat>(fs),
         Command::bind<Write>(fs),
+        Command::bind<Touch>(fs),
+        Command::bind<Move>(fs),
         Command::bind<Rm>(fs)
     };
     return shell.add_group(commands);

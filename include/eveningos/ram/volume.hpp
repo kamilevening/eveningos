@@ -1,6 +1,7 @@
 #pragma once
-#include "vfs.hpp"
+#include <eveningos/vfs/vfs.hpp>
 #include <algorithm>
+#include <cstring>
 
 namespace evening::vfs {
 template<std::size_t Nodes = 12, std::size_t Bytes = 256>
@@ -21,20 +22,53 @@ class RamVolume final : public Volume {
         auto slash = key.rfind('/');
         return slash == View::npos ? View{} : key.substr(0, slash);
     }
+    static bool in_tree(View name, View root) {
+        return name == root || (name.size() > root.size() && name[root.size()] == '/' &&
+                                name.substr(0, root.size()) == root);
+    }
+    Error check_parent(View path) {
+        const auto dir = parent(path);
+        if (dir.empty()) return Error::ok;
+        auto* entry = find(dir);
+        if (!entry) return Error::missing;
+        return entry->directory ? Error::ok : Error::not_dir;
+    }
+    Error rename(View from, View to, std::size_t limit) override {
+        if (from.empty() || to.empty()) return Error::read_only;
+        if (!find(from)) return Error::missing;
+        if (find(to)) return Error::exists;
+        if (in_tree(to, from)) return Error::invalid;
+        const auto error = check_parent(to);
+        if (error != Error::ok) return error;
+
+        // No entry can already exist below an absent destination. Check every
+        // suffix before rewriting any path, including on a completely full volume.
+        for (const auto& node : nodes) {
+            const auto key = node.name();
+            if (!in_tree(key, from)) continue;
+            const auto size = to.size() + (key.size() - from.size());
+            if (size > limit || size >= node.key.size()) return Error::too_long;
+        }
+        for (auto& node : nodes) {
+            const auto key = node.name();
+            if (!in_tree(key, from)) continue;
+            auto* chars = node.key.data();
+            std::memmove(chars + to.size(), chars + from.size(), key.size() - from.size() + 1);
+            std::copy(to.begin(), to.end(), chars);
+        }
+        return Error::ok;
+    }
     Error access(Op op, View path, View data, Output out) override {
         if (path.size() >= Vfs::max_path) return Error::too_long;
         Node* node = path.empty() ? nullptr : find(path);
-        if (op == Op::write || op == Op::mkdir) {
+        if (op == Op::write || op == Op::mkdir || op == Op::touch) {
             if (path.empty()) return Error::read_only;
             if (node && op == Op::mkdir) return Error::exists;
             if (node && node->directory) return Error::is_dir;
             if (op == Op::write && data.size() > Bytes) return Error::too_large;
             if (!node) {
-                if (!parent(path).empty()) {
-                    auto* dir = find(parent(path));
-                    if (!dir) return Error::missing;
-                    if (!dir->directory) return Error::not_dir;
-                }
+                const auto error = check_parent(path);
+                if (error != Error::ok) return error;
                 node = find({});
                 if (!node) return Error::full;
                 std::copy(path.begin(), path.end(), node->key.begin());

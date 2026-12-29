@@ -1,10 +1,10 @@
-#include <eveningos/proc_volume.hpp>
+#include <eveningos/proc/volume.hpp>
 #include <eveningos/branding.hpp>
 #include <eveningos/osal.hpp>
 
 namespace evening::vfs {
 Error ProcVolume::access(Op op, View path, View, Output out) {
-    if (op == Op::mkdir || op == Op::remove || op == Op::write) return Error::read_only;
+    if (op == Op::touch || op == Op::mkdir || op == Op::remove || op == Op::write) return Error::read_only;
     if (path.empty()) {
         if (op == Op::list) out("version\nuptime_ms\n");
         return Error::ok;

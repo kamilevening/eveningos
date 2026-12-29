@@ -1,13 +1,15 @@
 #pragma once
-#include "services.hpp"
-#include "shell.hpp"
+#include <eveningos/services/registry.hpp>
+#include <eveningos/shell.hpp>
 
 namespace evening {
 // Optional shell adapter. The registry must outlive the command.
-template<std::size_t Capacity>
-Registration register_services(Shell& shell, Services<Capacity>& services) {
-    auto command = [](Console& out, std::string_view args, void* context) {
-        auto& registry = *static_cast<Services<Capacity>*>(context);
+struct ServiceCommand {
+    static constexpr CommandSpec spec{
+        "service", "list | status/start/stop/restart [name] | enable/disable NAME", true};
+
+    template<std::size_t Capacity>
+    static Action execute(Services<Capacity>& registry, Console& out, std::string_view args) {
         const auto split = args.find_first_of(" \t");
         const auto op = args.substr(0, split);
         const auto pos = args.find_first_not_of(" \t", split);
@@ -54,8 +56,11 @@ Registration register_services(Shell& shell, Services<Capacity>& services) {
         }
         out.write("\n");
         return Action::keep;
-    };
-    return shell.add({"service", "list | status/start/stop/restart [name] | enable/disable NAME",
-                      command, &services, true});
+    }
+};
+
+template<std::size_t Capacity>
+Registration register_services(Shell& shell, Services<Capacity>& services) {
+    return shell.add(Command::bind<ServiceCommand>(services));
 }
 }

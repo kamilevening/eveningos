@@ -3,7 +3,7 @@
 #include <string_view>
 
 #ifndef EVENINGOS_COMMAND_CAPACITY
-#define EVENINGOS_COMMAND_CAPACITY 16
+#define EVENINGOS_COMMAND_CAPACITY 24
 #endif
 
 namespace evening {
@@ -28,6 +28,17 @@ struct Command {
     Handler handler;
     void* context = nullptr;
     bool accepts_args = false;
+
+    // Stateless commands share the same descriptor and dispatch path.
+    template<class T>
+    static Command bind() {
+        constexpr CommandSpec spec = T::spec;
+        return {spec.name, spec.description,
+                [](Console& out, std::string_view args, void*) -> Action {
+                    return T::execute(out, args);
+                },
+                nullptr, spec.accepts_args};
+    }
 
     // Bind an existing context without storing an additional command object.
     // The caller keeps it alive at a stable address for the shell session.
@@ -70,7 +81,7 @@ private:
     Console& port;
     std::array<Command, capacity> commands{};
     std::size_t count = 0;
-    static Action help(Console&, std::string_view, void*);
+    struct Help;
 };
 
 [[nodiscard]] bool register_system(Shell& shell);

@@ -8,6 +8,32 @@ def run(commands, name='eveningos'):
 
 
 class Host(unittest.TestCase):
+    def test_echo(self):
+        for binary in ["eveningos", "minimal"]:
+            out = run("echo\necho   hi   there  \necho > file\n", binary)
+            self.assertEqual(out.splitlines()[1:], ["", "hi   there", "> file"])
+
+    def test_minimal_command_set(self):
+        names = [s.split(" - ")[0] for s in run("help\n", "minimal").splitlines()[1:]]
+        self.assertCountEqual(names, "help version uptime echo reboot exit ps free".split())
+
+    def test_exit_reboot_guard(self):
+        out = run("exit now\nreboot now\necho alive\nexit\necho after\n")
+        self.assertEqual(out.count("Unexpected arguments"), 2)
+        self.assertEqual(out.count("Linux host"), 1)
+        self.assertTrue(out.endswith("alive\n"))
+
+    def test_input_limit(self):
+        out = run("echo " + "x"*90 + "\necho " + "y"*91 + "\necho ok\n")
+        self.assertEqual(out.splitlines()[1:], ["x"*90, "Invalid line (95 printable ASCII bytes max)", "ok"])
+
+    def test_invalid_service_and_demo_actions(self):
+        out = run("service disable telemetry\nservice start telemetry\nservice status telemetry\n"
+                  "service no-such-action\ndemo unknown\ndemo status\n")
+        self.assertEqual(out.count("telemetry healthy autostart=off"), 3)
+        self.assertEqual(out.count("Usage:"), 2)
+        self.assertIn("running=A confirmed=A stable", out)
+
     def test_individual(self):
         out = run('service stop sensor\nservice restart sensor\nservice stop telemetry\n'
                   'service stop sensor\nservice start telemetry\nservice status sensor\n')
@@ -81,7 +107,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.0-dev'), 1)
+        self.assertEqual(out.count('0.5.1-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')
