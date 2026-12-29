@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><title>Class view   /   Shell and services</title>
+<rect x="0" y="0" width="1500" height="1000" rx="0" fill="#F6F9FB"/>
+<rect x="0" y="0" width="1500" height="9" rx="0" fill="#006E63"/>
+<text x="54" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#006E63">EVENINGOS    /    ENGINEERING NOTES</text>
+<text x="480" y="54" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">v0.5.3-dev     •     e5420ee</text>
+<text x="1360" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#455F71">02 / 04</text>
+<text x="52" y="111" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#132E42">Class view   /   Shell and services</text>
+<text x="54" y="148" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="21" fill="#455F71">The shell stores descriptors. Each registered command borrows its target, so the application controls object lifetimes.</text>
+<polyline points="55,191 110,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="55,191 66.0,197.0 77.0,191.0 66.0,185.0 55,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="125" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Owns by value</text>
+<polyline points="380,191 435,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="435,191 420.0,184.0 420.0,198.0 435,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="450" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Holds a reference</text>
+<polyline points="748,191 803,191" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="803,191 788.0,184.0 788.0,198.0 803,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="818" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Uses or creates</text>
+<polyline points="1090,191 1145,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1145,191 1130.0,184.0 1130.0,198.0 1145,191" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<text x="1160" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Implements interface</text>
+<rect x="54" y="236" width="335" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="237" width="333" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="237" width="333" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="55" y="268" width="333" height="12" rx="0" fill="#F1ECFB"/>
+<text x="71" y="266" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">LinuxPort</text>
+<text x="71" y="310" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">write(bytes) · reset()</text>
+<text x="71" y="337" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Linux standard output</text>
+<rect x="54" y="435" width="335" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="436" width="333" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="436" width="333" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="55" y="467" width="333" height="12" rx="0" fill="#E8EFF3"/>
+<text x="71" y="465" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">Console</text>
+<text x="71" y="509" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">write(bytes)</text>
+<text x="71" y="536" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Synchronous output</text>
+<rect x="54" y="638" width="335" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="639" width="333" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="639" width="333" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="55" y="670" width="333" height="12" rx="0" fill="#F1ECFB"/>
+<text x="71" y="668" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">Probe</text>
+<text x="71" y="712" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">write(bytes)</text>
+<text x="71" y="739" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Records version output</text>
+<polyline points="220,361 220,435" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="220,435 227.0,420.0 213.0,420.0 220,435" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<polyline points="220,638 220,560" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="220,560 213.0,575.0 227.0,575.0 220,560" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<rect x="557" y="236" width="366" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="558" y="237" width="364" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="558" y="237" width="364" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="558" y="268" width="364" height="12" rx="0" fill="#E7F0FD"/>
+<text x="574" y="266" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Command</text>
+<text x="574" y="310" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">name · description · handler</text>
+<text x="574" y="337" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">void* context · accepts_args</text>
+<rect x="557" y="435" width="366" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="558" y="436" width="364" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="558" y="436" width="364" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="558" y="467" width="364" height="12" rx="0" fill="#E7F0FD"/>
+<text x="574" y="465" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Shell</text>
+<text x="574" y="509" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">add() · add_group()</text>
+<text x="574" y="536" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">execute(line) → Action</text>
+<polyline points="740,435 740,361" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="740,435 746.0,424.0 740.0,413.0 734.0,424.0 740,435" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="758" y="404" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">24 slots by default</text>
+<polyline points="557,493 389,493" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="389,493 404.0,500.0 404.0,486.0 389,493" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="434" y="481" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">output</text>
+<rect x="1097" y="236" width="349" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1098" y="237" width="347" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1098" y="237" width="347" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="1098" y="268" width="347" height="12" rx="0" fill="#E7F0FD"/>
+<text x="1114" y="266" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">CommandSpec</text>
+<text x="1114" y="310" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Static name and description</text>
+<text x="1114" y="337" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Argument policy</text>
+<polyline points="923,295 1097,295" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="1097,295 1082.0,288.0 1082.0,302.0 1097,295" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="970" y="282" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">bind()</text>
+<rect x="1097" y="435" width="349" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1098" y="436" width="347" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1098" y="436" width="347" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="1098" y="467" width="347" height="12" rx="0" fill="#E7F0FD"/>
+<text x="1114" y="465" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">ServiceCommand</text>
+<text x="1114" y="509" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">execute(registry, out, args)</text>
+<text x="1114" y="536" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Stateless shell adapter</text>
+<polyline points="923,329 1010,329 1010,491 1097,491" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="1097,491 1082.0,484.0 1082.0,498.0 1097,491" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="1021" y="407" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">calls</text>
+<rect x="1097" y="638" width="349" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1098" y="639" width="347" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1098" y="639" width="347" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="1098" y="670" width="347" height="12" rx="0" fill="#E7F0FD"/>
+<text x="1114" y="668" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Services&lt;N&gt;</text>
+<text x="1114" y="712" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">start() · stop() · restart()</text>
+<text x="1114" y="739" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">status() · set_enabled()</text>
+<polyline points="1270,560 1270,638" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="1270,638 1277.0,623.0 1263.0,623.0 1270,638" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="1285" y="603" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">dispatch</text>
+<rect x="557" y="638" width="366" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="558" y="639" width="364" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="558" y="639" width="364" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="558" y="670" width="364" height="12" rx="0" fill="#E8EFF3"/>
+<text x="574" y="668" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">Demo</text>
+<text x="574" y="712" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">install(shell) · reset(out)</text>
+<text x="574" y="739" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Owns the sample service graph</text>
+<polyline points="740,638 740,560" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="740,560 733.0,575.0 747.0,575.0 740,560" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="754" y="604" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">registers</text>
+<polyline points="923,701 1097,701" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="923,701 934.0,707.0 945.0,701.0 934.0,695.0 923,701" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="963" y="686" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">N = 2</text>
+<rect x="54" y="812" width="335" height="96" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="813" width="333" height="94" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="813" width="333" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="55" y="844" width="333" height="12" rx="0" fill="#E7F0FD"/>
+<text x="71" y="842" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Trial</text>
+<text x="71" y="886" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">stage() · reset() · confirm()</text>
+<text x="71" y="913" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42"></text>
+<polyline points="606,763 606,785 220,785 220,812" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="606,763 600.0,774.0 606.0,785.0 612.0,774.0 606,763" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="557" y="812" width="366" height="96" rx="11" fill="#BCCFD9"/>
+<rect x="558" y="813" width="364" height="94" rx="10" fill="#FFFFFF"/>
+<rect x="558" y="813" width="364" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="558" y="844" width="364" height="12" rx="0" fill="#F1ECFB"/>
+<text x="574" y="842" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">DemoService</text>
+<text x="574" y="886" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">sensor and telemetry instances</text>
+<text x="574" y="913" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42"></text>
+<polyline points="740,763 740,812" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="740,763 734.0,774.0 740.0,785.0 746.0,774.0 740,763" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="1097" y="812" width="349" height="96" rx="11" fill="#BCCFD9"/>
+<rect x="1098" y="813" width="347" height="94" rx="10" fill="#FFFFFF"/>
+<rect x="1098" y="813" width="347" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="1098" y="844" width="347" height="12" rx="0" fill="#E8EFF3"/>
+<text x="1114" y="842" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">Service</text>
+<text x="1114" y="886" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">start() · healthy() · stop()</text>
+<text x="1114" y="913" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42"></text>
+<polyline points="1270,763 1270,812" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1270,812 1277.0,797.0 1263.0,797.0 1270,812" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="923,858 1097,858" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1097,858 1082.0,851.0 1082.0,865.0 1097,858" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<rect x="54" y="938" width="1392" height="2" rx="0" fill="#C6D6DF"/>
+<text x="54" y="974" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Each registry entry borrows a Service and up to three prerequisites. The sample telemetry service depends on the sensor. Trial models an A/B policy in RAM.</text>
+</svg>

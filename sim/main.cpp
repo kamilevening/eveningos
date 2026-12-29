@@ -1,3 +1,9 @@
+#ifdef EVENINGOS_FLASH
+#include "flash.hpp"
+#endif
+#ifdef EVENINGOS_WITH_VFS
+#include "../tests/vfs.hpp"
+#endif
 #include "../tests/services.hpp"
 #include <eveningos/branding.hpp>
 #include <eveningos/osal.hpp>
@@ -15,22 +21,32 @@ struct Probe final : Console {
     }
 };
 
-static Action memory(Console&, std::string_view, void*) {
-    std::printf("FreeRTOS heap available: %zu bytes\n", xPortGetFreeHeapSize());
-    return Action::keep;
-}
-static Action tasks(Console&, std::string_view, void*) {
-    std::printf("FreeRTOS tasks: %u\n", unsigned(uxTaskGetNumberOfTasks()));
-    return Action::keep;
-}
+struct Memory {
+    static constexpr CommandSpec spec{"free", "Kernel heap"};
+    static Action execute(Console& out, std::string_view) {
+        char text[80];
+        std::snprintf(text, sizeof text, "FreeRTOS heap available: %zu bytes\n", xPortGetFreeHeapSize());
+        out.write(text);
+        return Action::keep;
+    }
+};
+struct Tasks {
+    static constexpr CommandSpec spec{"ps", "Task count"};
+    static Action execute(Console& out, std::string_view) {
+        char text[80];
+        std::snprintf(text, sizeof text, "FreeRTOS tasks: %u\n", unsigned(uxTaskGetNumberOfTasks()));
+        out.write(text);
+        return Action::keep;
+    }
+};
 
 static int result = 1;
 static void exercise(void*) {
     Probe console;
     Shell shell(console);
     if (!register_system(shell) ||
-        shell.add({"ps", "Task count", tasks}) != Registration::ok ||
-        shell.add({"free", "Kernel heap", memory}) != Registration::ok) {
+        shell.add(Command::bind<Tasks>()) != Registration::ok ||
+        shell.add(Command::bind<Memory>()) != Registration::ok) {
         vTaskEndScheduler();
         for (;;) {}
     }
@@ -42,6 +58,12 @@ static void exercise(void*) {
     shell.execute("uptime");
     if (console.version_seen && osal::uptime_ms() >= 30 &&
         shell.execute("reboot") == Action::reset) result = validation::check_services();
+#ifdef EVENINGOS_WITH_VFS
+    if (!result) result = validation::check_vfs();
+#endif
+#ifdef EVENINGOS_FLASH
+    if (!result) result = validation::check_flash();
+#endif
     vTaskEndScheduler();
     for (;;) {}
 }

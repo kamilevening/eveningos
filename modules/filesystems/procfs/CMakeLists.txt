@@ -1,0 +1,2 @@
+eveningos_library(eveningos_procfs volume.cpp)
+target_link_libraries(eveningos_procfs PUBLIC eveningos_vfs)

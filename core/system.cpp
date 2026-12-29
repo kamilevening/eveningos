@@ -4,31 +4,56 @@
 
 namespace evening {
 namespace {
-Action version(Console& out, std::string_view, void*) {
-    out.write(brand::version);
-    return Action::keep;
-}
-Action uptime(Console& out, std::string_view, void*) {
-    auto ms = osal::uptime_ms();
-    char buffer[20]; // longest unsigned 64-bit decimal representation
-    auto* end = buffer + sizeof buffer;
-    auto* p = end;
-    do {
-        *--p = static_cast<char>('0' + ms % 10);
-        ms /= 10;
-    } while (ms);
-    out.write({p, static_cast<std::size_t>(end - p)});
-    out.write(" ms\n");
-    return Action::keep;
-}
-Action reboot(Console&, std::string_view, void*) { return Action::reset; }
-Action quit(Console&, std::string_view, void*) { return Action::quit; }
+struct Version {
+    static constexpr CommandSpec spec{"version", "Show product version"};
+    static Action execute(Console& out, std::string_view) {
+        out.write(brand::version);
+        return Action::keep;
+    }
+};
+
+struct Uptime {
+    static constexpr CommandSpec spec{"uptime", "Show elapsed milliseconds"};
+    static Action execute(Console& out, std::string_view) {
+        auto ms = osal::uptime_ms();
+        char buffer[20];
+        auto* end = buffer + sizeof buffer;
+        auto* p = end;
+        do {
+            *--p = static_cast<char>('0' + ms % 10);
+            ms /= 10;
+        } while (ms);
+        out.write({p, static_cast<std::size_t>(end-p)});
+        out.write(" ms\n");
+        return Action::keep;
+    }
+};
+
+struct Echo {
+    static constexpr CommandSpec spec{"echo", "[TEXT]  Print text", true};
+    static Action execute(Console& out, std::string_view args) {
+        if (!args.empty()) out.write(args);
+        out.write("\n");
+        return Action::keep;
+    }
+};
+
+struct Reboot {
+    static constexpr CommandSpec spec{"reboot", "Request logical reset"};
+    static Action execute(Console&, std::string_view) { return Action::reset; }
+};
+
+struct Exit {
+    static constexpr CommandSpec spec{"exit", "End session"};
+    static Action execute(Console&, std::string_view) { return Action::quit; }
+};
 }
 
 bool register_system(Shell& shell) {
-    return shell.add({"version", "Show product version", version}) == Registration::ok &&
-           shell.add({"uptime", "Show elapsed milliseconds", uptime}) == Registration::ok &&
-           shell.add({"reboot", "Request logical reset", reboot}) == Registration::ok &&
-           shell.add({"exit", "End session", quit}) == Registration::ok;
+    const Command group[] = {
+        Command::bind<Version>(), Command::bind<Uptime>(), Command::bind<Echo>(),
+        Command::bind<Reboot>(), Command::bind<Exit>()
+    };
+    return shell.add_group(group) == Registration::ok;
 }
 }

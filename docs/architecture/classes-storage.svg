@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><title>Class view   /   Storage and file handles</title>
+<rect x="0" y="0" width="1500" height="1000" rx="0" fill="#F6F9FB"/>
+<rect x="0" y="0" width="1500" height="9" rx="0" fill="#006E63"/>
+<text x="54" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#006E63">EVENINGOS    /    ENGINEERING NOTES</text>
+<text x="480" y="54" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">v0.5.3-dev     •     e5420ee</text>
+<text x="1360" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#455F71">03 / 04</text>
+<text x="52" y="111" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#132E42">Class view   /   Storage and file handles</text>
+<text x="54" y="148" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="21" fill="#455F71">The VFS owns each stream slot. A move-only File borrows that slot. Backends translate file operations into storage access.</text>
+<polyline points="55,191 110,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="55,191 66.0,197.0 77.0,191.0 66.0,185.0 55,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="125" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Owns by value</text>
+<polyline points="380,191 435,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="435,191 420.0,184.0 420.0,198.0 435,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="450" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Holds a reference</text>
+<polyline points="748,191 803,191" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="803,191 788.0,184.0 788.0,198.0 803,191" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="818" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Uses or creates</text>
+<polyline points="1090,191 1145,191" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1145,191 1130.0,184.0 1130.0,198.0 1145,191" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<text x="1160" y="197" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Implements interface</text>
+<rect x="54" y="234" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="235" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="235" width="358" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="55" y="266" width="358" height="12" rx="0" fill="#E7F0FD"/>
+<text x="71" y="264" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">File</text>
+<text x="71" y="308" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">read() · write() · seek()</text>
+<text x="71" y="335" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">flush() · close() · destructor</text>
+<rect x="565" y="234" width="370" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="566" y="235" width="368" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="566" y="235" width="368" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="566" y="266" width="368" height="12" rx="0" fill="#E7F0FD"/>
+<text x="582" y="264" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Vfs</text>
+<text x="582" y="308" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">mount() · open() · move()</text>
+<text x="582" y="335" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Resolves paths and tracks slots</text>
+<rect x="1086" y="234" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1087" y="235" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1087" y="235" width="358" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="1087" y="266" width="358" height="12" rx="0" fill="#E7F0FD"/>
+<text x="1103" y="264" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Vfs::Mount</text>
+<text x="1103" y="308" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Mount name and Volume*</text>
+<text x="1103" y="335" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Up to four entries</text>
+<polyline points="565,295 414,295" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="414,295 429.0,302.0 429.0,288.0 414,295" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="462" y="282" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">open()</text>
+<polyline points="935,295 1086,295" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="935,295 946.0,301.0 957.0,295.0 946.0,289.0 935,295" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="54" y="425" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="426" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="426" width="358" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="55" y="457" width="358" height="12" rx="0" fill="#E2F5EF"/>
+<text x="71" y="455" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">Stream</text>
+<text x="71" y="499" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">owner · native · mode</text>
+<text x="71" y="526" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">pos · length</text>
+<rect x="565" y="425" width="370" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="566" y="426" width="368" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="566" y="426" width="368" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="566" y="457" width="368" height="12" rx="0" fill="#E2F5EF"/>
+<text x="582" y="455" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">Vfs::Slot</text>
+<text x="582" y="499" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Canonical path and Stream</text>
+<text x="582" y="526" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Four slots by default</text>
+<rect x="1086" y="425" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1087" y="426" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1087" y="426" width="358" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="1087" y="457" width="358" height="12" rx="0" fill="#E8EFF3"/>
+<text x="1103" y="455" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">Volume</text>
+<text x="1103" y="499" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">access() · rename() · begin()</text>
+<text x="1103" y="526" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">pull() · push() · sync() · finish()</text>
+<polyline points="234,359 234,425" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="234,425 241.0,410.0 227.0,410.0 234,425" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="249" y="397" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">0 or 1</text>
+<polyline points="750,359 750,425" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="750,359 744.0,370.0 750.0,381.0 756.0,370.0 750,359" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="565,488 414,488" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="565,488 554.0,482.0 543.0,488.0 554.0,494.0 565,488" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="1266,359 1266,425" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1266,425 1273.0,410.0 1259.0,410.0 1266,425" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="235,550 235,575 1020,575 1020,470 1086,470" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1086,470 1071.0,463.0 1071.0,477.0 1086,470" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<text x="470" y="569" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="16" fill="#455F71">owner</text>
+<rect x="54" y="641" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="642" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="642" width="358" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="55" y="673" width="358" height="12" rx="0" fill="#E2F5EF"/>
+<text x="71" y="671" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">RamVolume&lt;Nodes, Bytes&gt;</text>
+<text x="71" y="715" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Fixed array of Node objects.</text>
+<text x="71" y="742" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Defaults to 12 × 256-byte payloads.</text>
+<rect x="565" y="641" width="370" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="566" y="642" width="368" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="566" y="642" width="368" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="566" y="673" width="368" height="12" rx="0" fill="#E2F5EF"/>
+<text x="582" y="671" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">ProcVolume</text>
+<text x="582" y="715" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Generates files on demand.</text>
+<text x="582" y="742" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Uses branding and OSAL uptime.</text>
+<rect x="1086" y="641" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1087" y="642" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1087" y="642" width="358" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="1087" y="673" width="358" height="12" rx="0" fill="#E2F5EF"/>
+<text x="1103" y="671" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">LittleVolume</text>
+<text x="1103" y="715" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">format(device) · mount(device)</text>
+<text x="1103" y="742" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Inline State holds LittleFS caches.</text>
+<polyline points="234,641 234,604 1266,604 1266,550" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1266,550 1259.0,565.0 1273.0,565.0 1266,550" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<polyline points="750,641 750,604 1266,604 1266,550" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1266,550 1259.0,565.0 1273.0,565.0 1266,550" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<polyline points="1266,641 1266,604 1266,604 1266,550" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1266,550 1259.0,565.0 1273.0,565.0 1266,550" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<rect x="1086" y="797" width="360" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1087" y="798" width="358" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1087" y="798" width="358" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="1087" y="829" width="358" height="12" rx="0" fill="#E8EFF3"/>
+<text x="1103" y="827" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">BlockDevice</text>
+<text x="1103" y="871" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">geometry() · read() · program()</text>
+<text x="1103" y="898" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">erase() · sync()</text>
+<polyline points="1266,766 1266,797" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1266,797 1273.0,782.0 1259.0,782.0 1266,797" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="54" y="817" width="360" height="96" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="818" width="358" height="94" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="818" width="358" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="55" y="849" width="358" height="12" rx="0" fill="#F1ECFB"/>
+<text x="71" y="847" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">FlashImage</text>
+<text x="71" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Linux file with exclusive lock</text>
+<text x="71" y="918" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42"></text>
+<rect x="565" y="817" width="370" height="96" rx="11" fill="#BCCFD9"/>
+<rect x="566" y="818" width="368" height="94" rx="10" fill="#FFFFFF"/>
+<rect x="566" y="818" width="368" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="566" y="849" width="368" height="12" rx="0" fill="#F1ECFB"/>
+<text x="582" y="847" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">MemoryFlash</text>
+<text x="582" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Simulated flash for tests</text>
+<text x="582" y="918" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42"></text>
+<polyline points="935,877 1086,877" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1086,877 1071.0,870.0 1071.0,884.0 1086,877" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<polyline points="414,862 490,862 490,784 1015,784 1015,833 1086,833" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1086,833 1071.0,826.0 1071.0,840.0 1086,833" stroke="#455F71" stroke-width="2.3" fill="#FFFFFF"/>
+<rect x="54" y="938" width="1392" height="2" rx="0" fill="#C6D6DF"/>
+<text x="54" y="974" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Lifetime order for LittleFS   •   BlockDevice outlives LittleVolume, which outlives Vfs. Close all File handles before destroying the Vfs.</text>
+</svg>

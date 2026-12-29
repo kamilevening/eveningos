@@ -1,0 +1,177 @@
+#include <eveningos/vfs/vfs.hpp>
+#include <algorithm>
+
+namespace evening::vfs {
+View message(Error error) {
+    switch (error) {
+        case Error::ok: return "ok";
+        case Error::invalid: return "invalid path";
+        case Error::too_long: return "path too long";
+        case Error::missing: return "not found";
+        case Error::exists: return "already exists";
+        case Error::not_dir: return "not a directory";
+        case Error::is_dir: return "is a directory";
+        case Error::not_empty: return "directory not empty";
+        case Error::read_only: return "read only";
+        case Error::busy: return "path in use";
+        case Error::full: return "no space";
+        case Error::too_large: return "file too large";
+        case Error::cross_volume: return "cross-volume move";
+        case Error::closed: return "closed file";
+        case Error::mode: return "wrong open mode";
+        case Error::unsupported: return "unsupported operation";
+        case Error::handles: return "open file limit";
+        case Error::io: return "I/O error";
+    }
+    return "unknown error";
+}
+
+static bool valid(View name) {
+    return !name.empty() && name != "." && name != ".." &&
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == View::npos;
+}
+
+Vfs::~Vfs() {
+#ifndef NDEBUG
+    for (const auto& file : files)
+        assert(!file.stream.owner && "A File must not outlive its Vfs");
+#endif
+    for (const auto& m : mounts)
+        if (m.volume) m.volume->claimed = false;
+}
+
+Error Vfs::mount(View name, Volume& volume) {
+    if (!valid(name)) return Error::invalid;
+    if (name.size() >= mounts.front().name.size()) return Error::too_long;
+    for (auto& m : mounts) {
+        if (!m.volume) {
+            // Claim only once all local checks have passed. Failed mounts
+            // must leave both the slot and the volume available for retry.
+            if (volume.claimed) return Error::busy;
+            volume.claimed = true;
+            std::copy(name.begin(), name.end(), m.name.begin());
+            m.volume = &volume;
+            return Error::ok;
+        }
+        if (name == m.name.data() || m.volume == &volume) return Error::exists;
+    }
+    return Error::full;
+}
+
+Error Vfs::cd(View path) { return access(Op::directory, path, {}, {}); }
+
+Error Vfs::resolve(View path, Path& result) const {
+    if (path.empty()) return Error::invalid;
+    if (path.size() > max_path) return Error::too_long;
+    auto& buffer = result.buffer;
+    buffer = current;
+    auto n = path.front() == '/' ? std::size_t{1} : length;
+    // Keep directory intent before folding separators and dot components.
+    // Otherwise "file/." could become a valid write target.
+    const auto leaf = path.substr(path.rfind('/') + 1);
+    result.directory_only = leaf.empty() || leaf == "." || leaf == "..";
+
+
+    // Lexical resolution. No symbolic links or host filesystem paths.
+    while (!path.empty()) {
+        const auto end = path.find('/');
+        const auto part = path.substr(0, end);
+        path.remove_prefix(end == View::npos ? path.size() : end + 1);
+        if (part.empty() || part == ".") continue;
+        if (part == "..") {
+            if (n == 1) return Error::invalid;
+            while (n > 1 && buffer[n-1] != '/') --n;
+            if (n > 1) --n;
+            continue;
+        }
+        if (!valid(part)) return Error::invalid;
+        if (n + (n > 1) + part.size() > max_path) return Error::too_long;
+        if (n > 1) buffer[n++] = '/';
+        std::copy(part.begin(), part.end(), buffer.begin() + n);
+        n += part.size();
+    }
+    result.size = n;
+    if (n == 1) return Error::ok;
+    const auto full = result.full();
+    const auto slash = full.find('/', 1);
+    const auto name = full.substr(1, slash-1);
+    for (const auto& m : mounts) {
+        if (m.volume && name == m.name.data()) {
+            result.volume = m.volume;
+            result.prefix = name.size() + 2;
+            return Error::ok;
+        }
+    }
+    return Error::missing;
+}
+
+bool Vfs::busy(View full) const {
+    return cwd().substr(0, full.size()) == full &&
+           (length == full.size() || current[full.size()] == '/');
+}
+
+Error Vfs::access(Op op, View path, View data, Output out) {
+    Path p;
+    const auto resolved = resolve(path, p);
+    if (resolved != Error::ok) return resolved;
+    if (p.directory_only && (op == Op::remove || op == Op::write || op == Op::touch))
+        return Error::invalid;
+    if (!p.volume) {
+        if (op == Op::directory) length = 1;
+        else if (op == Op::list) {
+            for (const auto& m : mounts) {
+                if (!m.volume) break;
+                out(m.name.data());
+                out("/\n");
+            }
+        } else return op == Op::read ? Error::is_dir : Error::read_only;
+        return Error::ok;
+    }
+    if (p.relative().empty() && op != Op::list && op != Op::directory)
+        return op == Op::read ? Error::is_dir : Error::read_only;
+    if (op == Op::read && locked(p.full(), true)) return Error::busy;
+    if ((op == Op::remove || op == Op::write || op == Op::touch) && locked(p.full()))
+        return Error::busy;
+    if (op == Op::remove && busy(p.full())) return Error::busy;
+    if (p.directory_only && op == Op::read) return Error::is_dir;
+    const auto result = p.volume->access(op, p.relative(), data, out);
+    if (op == Op::directory && result == Error::ok) {
+        current = p.buffer;
+        length = p.size;
+    }
+    return result;
+}
+
+Error Vfs::move(View source, View destination) {
+    Path from, to;
+    auto error = resolve(source, from);
+    if (error != Error::ok) return error;
+    if (from.relative().empty()) return Error::read_only;
+    if (busy(from.full()) || locked(from.full())) return Error::busy;
+    error = resolve(destination, to);
+    if (error != Error::ok) return error;
+    if (!to.volume) return Error::read_only;
+    if (to.volume != from.volume) return Error::cross_volume;
+    auto& volume = *from.volume;
+    if (from.directory_only) {
+        error = volume.access(Op::directory, from.relative(), {}, {});
+        if (error != Error::ok) return error;
+    }
+    if (from.full() == to.full()) return Error::exists;
+    error = volume.access(Op::directory, to.relative(), {}, {});
+    if (error == Error::ok) {
+        const auto base = from.full().substr(from.full().rfind('/') + 1);
+        if (to.size + 1 + base.size() > max_path) return Error::too_long;
+        to.buffer[to.size++] = '/';
+        std::copy(base.begin(), base.end(), to.buffer.begin() + to.size);
+        to.size += base.size();
+    } else if (error == Error::not_dir) {
+        return Error::exists;
+    } else if (error != Error::missing || to.directory_only) {
+        return error;
+    }
+    // The backend sees relative names. Reserve the mount prefix so every
+    // descendant of a moved directory remains reachable through the VFS.
+    return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
+}
+}

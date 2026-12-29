@@ -1,0 +1,136 @@
+#pragma once
+#include <eveningos/vfs/vfs.hpp>
+#include <algorithm>
+#include <cstring>
+
+namespace evening::vfs {
+template<std::size_t Nodes = 12, std::size_t Bytes = 256>
+class RamVolume final : public Volume {
+    struct Node {
+        std::array<char, Vfs::max_path> key{};
+        std::array<char, Bytes> bytes{};
+        std::size_t size = 0;
+        bool directory = false;
+        View name() const { return key.data(); }
+    };
+    std::array<Node, Nodes> nodes{};
+    Node* find(View key) {
+        for (auto& node : nodes) if (node.name() == key) return &node;
+        return nullptr;
+    }
+    static View parent(View key) {
+        auto slash = key.rfind('/');
+        return slash == View::npos ? View{} : key.substr(0, slash);
+    }
+    static bool in_tree(View name, View root) {
+        return name == root || (name.size() > root.size() && name[root.size()] == '/' &&
+                                name.substr(0, root.size()) == root);
+    }
+    Error check_parent(View path) {
+        const auto dir = parent(path);
+        if (dir.empty()) return Error::ok;
+        auto* entry = find(dir);
+        if (!entry) return Error::missing;
+        return entry->directory ? Error::ok : Error::not_dir;
+    }
+    Error rename(View from, View to, std::size_t limit) override {
+        if (from.empty() || to.empty()) return Error::read_only;
+        if (!find(from)) return Error::missing;
+        if (find(to)) return Error::exists;
+        if (in_tree(to, from)) return Error::invalid;
+        const auto error = check_parent(to);
+        if (error != Error::ok) return error;
+
+        // No entry can already exist below an absent destination. Check every
+        // suffix before rewriting any path, including on a completely full volume.
+        for (const auto& node : nodes) {
+            const auto key = node.name();
+            if (!in_tree(key, from)) continue;
+            const auto size = to.size() + (key.size() - from.size());
+            if (size > limit || size >= node.key.size()) return Error::too_long;
+        }
+        for (auto& node : nodes) {
+            const auto key = node.name();
+            if (!in_tree(key, from)) continue;
+            auto* chars = node.key.data();
+            std::memmove(chars + to.size(), chars + from.size(), key.size() - from.size() + 1);
+            std::copy(to.begin(), to.end(), chars);
+        }
+        return Error::ok;
+    }
+    Error begin(Stream& s, View path) override {
+        if (s.mode == Mode::append || s.mode == Mode::truncate) {
+            auto rc = access(s.mode == Mode::append ? Op::touch : Op::write, path, {}, {});
+            if (rc != Error::ok) return rc;
+        }
+        auto* node = find(path);
+        if (!node) return Error::missing;
+        if (node->directory) return Error::is_dir;
+        s.native = node;
+        s.length = node->size;
+        return Error::ok;
+    }
+    Transfer pull(Stream& s, char* dst, std::size_t n) override {
+        auto& node = *static_cast<Node*>(s.native);
+        std::memcpy(dst, node.bytes.data() + s.pos, n);
+        return {Error::ok, n};
+    }
+    Transfer push(Stream& s, View data) override {
+        auto& node = *static_cast<Node*>(s.native);
+        if (data.size() > Bytes - s.pos) return {Error::too_large, 0};
+        std::memmove(node.bytes.data() + s.pos, data.data(), data.size());
+        node.size = std::max(node.size, s.pos + data.size());
+        return {Error::ok, data.size()};
+    }
+    Error access(Op op, View path, View data, Output out) override {
+        if (path.size() >= Vfs::max_path) return Error::too_long;
+        Node* node = path.empty() ? nullptr : find(path);
+        if (op == Op::write || op == Op::mkdir || op == Op::touch) {
+            if (path.empty()) return Error::read_only;
+            if (node && op == Op::mkdir) return Error::exists;
+            if (node && node->directory) return Error::is_dir;
+            if (op == Op::write && data.size() > Bytes) return Error::too_large;
+            if (!node) {
+                const auto error = check_parent(path);
+                if (error != Error::ok) return error;
+                // An empty key marks a free slot. Node addresses stay stable
+                // while streams hold native pointers into this fixed array.
+                node = find({});
+                if (!node) return Error::full;
+                std::copy(path.begin(), path.end(), node->key.begin());
+                node->key[path.size()] = 0;
+                node->directory = op == Op::mkdir;
+            }
+            if (op == Op::write) {
+                if (!data.empty()) std::copy(data.begin(), data.end(), node->bytes.begin());
+                node->size = data.size();
+            }
+            return Error::ok;
+        }
+        if (!node && !path.empty()) return Error::missing;
+        if (op == Op::read) {
+            if (!node || node->directory) return Error::is_dir;
+            if (node->size) out({node->bytes.data(), node->size});
+            return Error::ok;
+        }
+        if (op == Op::remove) {
+            if (!node) return Error::read_only;
+            for (const auto& child : nodes)
+                if (parent(child.name()) == path) return Error::not_empty;
+            node->key[0] = 0;
+            node->size = 0;
+            return Error::ok;
+        }
+        if (node && !node->directory) return Error::not_dir;
+        if (op == Op::list) {
+            for (const auto& child : nodes) {
+                auto key = child.name();
+                if (key.empty() || parent(key) != path) continue;
+                out(key.substr(path.empty() ? 0 : path.size()+1));
+                out(child.directory ? "/\n" : "\n");
+            }
+        }
+        return Error::ok;
+    }
+};
+}

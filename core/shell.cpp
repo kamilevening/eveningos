@@ -1,8 +1,22 @@
 #include <eveningos/shell.hpp>
 
 namespace evening {
+struct Shell::Help {
+    static constexpr CommandSpec spec{"help", "List registered commands"};
+    static Action execute(Shell& shell, Console& out, std::string_view) {
+        for (std::size_t i = 0; i < shell.count; ++i) {
+            const auto& cmd = shell.commands[i];
+            out.write(cmd.name);
+            out.write(" - ");
+            out.write(cmd.description);
+            out.write("\n");
+        }
+        return Action::keep;
+    }
+};
+
 Shell::Shell(Console& console) : port(console) {
-    commands[count++] = {"help", "List registered commands", help, this};
+    commands[count++] = Command::bind<Help>(*this);
 }
 
 Registration Shell::add(Command command) {
@@ -15,18 +29,6 @@ Registration Shell::add(Command command) {
     if (count == capacity) return Registration::full;
     commands[count++] = command;
     return Registration::ok;
-}
-
-Action Shell::help(Console& out, std::string_view, void* context) {
-    const auto& shell = *static_cast<Shell*>(context);
-    for (std::size_t i = 0; i < shell.count; ++i) {
-        const auto& cmd = shell.commands[i];
-        out.write(cmd.name);
-        out.write(" - ");
-        out.write(cmd.description);
-        out.write("\n");
-    }
-    return Action::keep;
 }
 
 Action Shell::execute(std::string_view line) {

@@ -1,5 +1,5 @@
 #pragma once
-#include <eveningos/services.hpp>
+#include <eveningos/services/registry.hpp>
 
 namespace validation {
 using namespace evening;
@@ -65,6 +65,19 @@ inline int check_services() {
     if (partial.start() != StartResult::ok || log != 12) return 18;
     partial.stop();
     if (log != 1265) return 19;
+
+    // A disabled dependency is still required by an enabled service. A
+    // subsequent boot skips both once the dependant is disabled as well.
+    log = 0;
+    Services<2> boot;
+    if (!boot.add("client", b, {&a}) || !boot.add("driver", a, {}, false) ||
+        boot.start() != StartResult::ok || log != 12) return 20;
+    if (boot.set_enabled("client", false) != StartResult::ok ||
+        boot.stop("driver") != StartResult::in_use || log != 12) return 21;
+    boot.stop();
+    if (log != 1265 || boot.start() != StartResult::ok || log != 1265) return 22;
+    if (boot.start("missing") != StartResult::unknown || !boot.error_service().empty())
+        return 23;
     return 0;
 }
 }

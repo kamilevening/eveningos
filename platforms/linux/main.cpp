@@ -8,6 +8,19 @@
 #ifdef EVENINGOS_DEMO
 #include "demo.hpp"
 #endif
+#ifdef EVENINGOS_WITH_VFS
+#include <eveningos/vfs/commands.hpp>
+#endif
+#ifdef EVENINGOS_RAMFS
+#include <eveningos/ram/volume.hpp>
+#endif
+#ifdef EVENINGOS_PROCFS
+#include <eveningos/proc/volume.hpp>
+#endif
+#ifdef EVENINGOS_FLASH
+#include "image.hpp"
+#include <eveningos/littlefs/volume.hpp>
+#endif
 using namespace evening;
 class LinuxPort final : public Console {
 public:
@@ -20,30 +33,80 @@ public:
     }
 };
 
-static Action processes(Console&, std::string_view, void*) {
-    std::printf("Linux PID %ld  eveningos shell\n", static_cast<long>(getpid()));
-    return Action::keep;
-}
+struct Processes {
+    static constexpr CommandSpec spec{"ps", "Linux process ID"};
+    static Action execute(Console& out, std::string_view) {
+        char text[80];
+        std::snprintf(text, sizeof text, "Linux PID %ld  eveningos shell\n", static_cast<long>(getpid()));
+        out.write(text);
+        return Action::keep;
+    }
+};
 
-static Action memory(Console& out, std::string_view, void*) {
-    rusage usage{};
-    if (getrusage(RUSAGE_SELF, &usage) == 0)
-        std::printf("Linux process peak RSS: %ld KiB\n", usage.ru_maxrss);
-    else out.write("Memory data unavailable\n");
-    return Action::keep;
-}
+struct Memory {
+    static constexpr CommandSpec spec{"free", "Linux process peak RSS"};
+    static Action execute(Console& out, std::string_view) {
+        rusage usage{};
+        if (getrusage(RUSAGE_SELF, &usage) == 0) {
+            char text[80];
+            std::snprintf(text, sizeof text, "Linux process peak RSS: %ld KiB\n", usage.ru_maxrss);
+            out.write(text);
+        } else out.write("Memory data unavailable\n");
+        return Action::keep;
+    }
+};
 
-int main() {
+int main(int argc, char** argv) {
+#ifdef EVENINGOS_FLASH
+    static FlashImage image;
+    static vfs::LittleVolume disk;
+    const bool persistent = argc == 3 && std::string_view(argv[1]) == "--flash";
+    if (argc == 3 && std::string_view(argv[1]) == "--format-flash") {
+        if (image.create(argv[2]) && disk.format(image) == vfs::Error::ok) return 0;
+        std::fprintf(stderr, "Cannot create flash image. Choose a new, writable path.\n");
+        return 3;
+    }
+    if (persistent && (!image.attach(argv[2]) || disk.mount(image) != vfs::Error::ok)) {
+        std::fprintf(stderr,"Cannot mount flash image. Check path, lock, size or corruption. Existing images are never reformatted.\n");
+        return 3;
+    }
+    if (!persistent && argc != 1) {
+        std::fprintf(stderr, "Usage: eveningos [--format-flash NEW_FILE | --flash FILE]\n");
+        return 2;
+    }
+#else
+    (void)argv;
+    if (argc!=1) return 2;
+#endif
     LinuxPort port;
 #ifdef EVENINGOS_DEMO
     Demo demo;
 #endif
     Shell shell(port);
     if (!register_system(shell) ||
-        shell.add({"ps", "Linux process ID", processes}) != Registration::ok ||
-        shell.add({"free", "Linux process peak RSS", memory}) != Registration::ok) return 2;
+        shell.add(Command::bind<Processes>()) != Registration::ok ||
+        shell.add(Command::bind<Memory>()) != Registration::ok) return 2;
 #ifdef EVENINGOS_DEMO
     if (!demo.install(shell)) return 2;
+#endif
+#ifdef EVENINGOS_WITH_VFS
+#ifdef EVENINGOS_RAMFS
+    static vfs::RamVolume<> data;
+#endif
+#ifdef EVENINGOS_PROCFS
+    vfs::ProcVolume proc;
+#endif
+    vfs::Vfs fs;
+#ifdef EVENINGOS_FLASH
+    if (persistent && fs.mount("flash", disk) != vfs::Error::ok) return 2;
+#endif
+#ifdef EVENINGOS_RAMFS
+    if (fs.mount("data", data) != vfs::Error::ok) return 2;
+#endif
+#ifdef EVENINGOS_PROCFS
+    if (fs.mount("proc", proc) != vfs::Error::ok) return 2;
+#endif
+    if (vfs::install(shell, fs) != Registration::ok) return 2;
 #endif
     port.reset();
     for (;;) {
@@ -66,6 +129,9 @@ int main() {
             if (action == Action::reset) {
 #ifdef EVENINGOS_DEMO
                 demo.reset(port);
+#endif
+#ifdef EVENINGOS_WITH_VFS
+                if (fs.cd("/") != vfs::Error::ok) return 2;
 #endif
                 port.reset();
             }

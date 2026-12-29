@@ -16,3 +16,6 @@ Thumbs.db
 
 # VS Code user-specific configuration
 .vscode/
+
+# Local Linux flash image from the quick start
+/eveningos.img
