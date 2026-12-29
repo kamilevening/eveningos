@@ -1,6 +1,7 @@
 #pragma once
 #include <eveningos/storage/block_device.hpp>
 #include <cstring>
+#include <utility>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -19,14 +20,19 @@ class FlashImage final : public evening::storage::BlockDevice {
     }
     bool open_image(const char* path, bool create) {
         if (fd >= 0) return false;
+        // The temporary owns the descriptor and lock until validation and
+        // initialisation succeed. Every failure leaves this object reusable.
+        FlashImage pending;
         const int flags = O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK;
-        fd = open(path, flags | (create ? O_CREAT | O_EXCL : 0), 0600);
+        pending.fd = open(path, flags | (create ? O_CREAT | O_EXCL : 0), 0600);
         struct stat st{};
-        if (fd < 0 || fstat(fd, &st) < 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1 ||
-            flock(fd, LOCK_EX | LOCK_NB) < 0) return false;
-        if (!create) return st.st_size == block_bytes * blocks;
-        for (Size i = 0; i < blocks; ++i)
-            if (erase(i) != Result::ok) return false;
+        if (pending.fd < 0 || fstat(pending.fd, &st) < 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1 ||
+            flock(pending.fd, LOCK_EX | LOCK_NB) < 0) return false;
+        if (create) {
+            for (Size i = 0; i < blocks; ++i)
+                if (pending.erase(i) != Result::ok) return false;
+        } else if (st.st_size != block_bytes * blocks) return false;
+        fd = std::exchange(pending.fd, -1);
         return true;
     }
 public:

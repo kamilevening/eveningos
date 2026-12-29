@@ -10,6 +10,19 @@ int main() {
     char path[128];
     std::snprintf(path, sizeof path, "%s/test.img", dir);
     FlashImage image;
+    // Reject a short image without retaining its lock or poisoning this object.
+    int raw = open(path, O_CREAT | O_EXCL | O_RDWR, 0600);
+    if (raw < 0 || image.attach(path)) return 8;
+    if (flock(raw, LOCK_EX | LOCK_NB) != 0) return 9;
+    close(raw);
+    unlink(path);
+    FlashImage retry;
+    {
+        FlashImage owner;
+        if (!owner.create(path) || retry.attach(path)) return 10;
+    }
+    if (!retry.attach(path)) return 11;
+    unlink(path);
     if (!image.create(path)) return 2;
     unlink(path);
     rmdir(dir);

@@ -93,6 +93,8 @@ class RamVolume final : public Volume {
             if (!node) {
                 const auto error = check_parent(path);
                 if (error != Error::ok) return error;
+                // An empty key marks a free slot. Node addresses stay stable
+                // while streams hold native pointers into this fixed array.
                 node = find({});
                 if (!node) return Error::full;
                 std::copy(path.begin(), path.end(), node->key.begin());

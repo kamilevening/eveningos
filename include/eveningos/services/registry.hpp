@@ -92,7 +92,9 @@ class Services {
                     if (dep) find(dep)->scheduled = true;
         }
 
-        // Roll back only services started by this call.
+        // Index fresh by launch order, not registration order. Walking it in
+        // reverse stops dependants before their prerequisites and preserves
+        // services that were already running when launch began.
         std::array<bool, Capacity> fresh{};
         for (std::size_t i = 0; i < count; ++i) {
             auto& e = entries[order[i]];

@@ -66,6 +66,8 @@ public:
     [[nodiscard]] Registration add(Command command);
     template<std::size_t N>
     [[nodiscard]] Registration add_group(const Command (&group)[N]) {
+        // A failed module install must leave both the command names and the
+        // capacity available to the next module.
         const auto before = count;
         for (const auto& cmd : group) {
             const auto result = add(cmd);

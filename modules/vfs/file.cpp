@@ -21,6 +21,8 @@ File Vfs::open(View name, Mode mode) {
     if (rc != Error::ok) return File(rc);
     if (p.directory_only || p.relative().empty()) return File(Error::is_dir);
     if (locked(p.full())) return File(Error::busy);
+    // Find capacity before begin(): the backend may create or truncate a
+    // file. Publish the slot only after the backend returns a live stream.
     for (auto& file : files) {
         if (file.stream.owner) continue;
         Stream stream{};
@@ -75,6 +77,8 @@ Error File::flush() { return slot ? slot->owner->sync(*slot) : Error::closed; }
 
 Error File::close() {
     if (!slot) return Error::ok;
+    // finish consumes the backend handle even on a delayed write error.
+    // Preserve that error for the caller but never retry close on this slot.
     const auto rc = slot->owner->finish(*slot);
     *slot = {};
     slot = nullptr;

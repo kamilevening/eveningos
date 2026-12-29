@@ -1,4 +1,5 @@
 """Exercise the real Linux executable with separate process lifetimes."""
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -31,6 +32,19 @@ class Persistence(unittest.TestCase):
         self.assertEqual(self.invoke("--flash", "cat /flash/log/renamed\nrm /flash/log/renamed\n"
                                      "rm /flash/log\n"), ["saved"])
         self.assertEqual(self.invoke("--flash", "ls /flash\n"), [])
+
+    def test_links_are_rejected_without_changing_target(self):
+        self.invoke("--format-flash")
+        target = self.image.with_name("target.img")
+        self.image.rename(target)
+        before = target.read_bytes()
+        self.image.symlink_to(target)
+        self.invoke("--flash", expected=3)
+        self.invoke("--format-flash", expected=3)
+        self.image.unlink()
+        os.link(target, self.image)
+        self.invoke("--flash", expected=3)
+        self.assertEqual(target.read_bytes(), before)
 
     def test_no_implicit_format(self):
         self.invoke("--flash", expected=3)

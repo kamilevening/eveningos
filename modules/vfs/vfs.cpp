@@ -53,6 +53,8 @@ Error Vfs::resolve(View path, Path& result) const {
     auto& buffer = result.buffer;
     buffer = current;
     auto n = path.front() == '/' ? std::size_t{1} : length;
+    // Keep directory intent before folding separators and dot components.
+    // Otherwise "file/." could become a valid write target.
     const auto leaf = path.substr(path.rfind('/') + 1);
     result.directory_only = leaf.empty() || leaf == "." || leaf == "..";
 
@@ -154,6 +156,8 @@ Error Vfs::move(View source, View destination) {
     } else if (error != Error::missing || to.directory_only) {
         return error;
     }
+    // The backend sees relative names. Reserve the mount prefix so every
+    // descendant of a moved directory remains reachable through the VFS.
     return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
 }
 }

@@ -62,6 +62,8 @@ struct LittleVolume::State {
 LittleVolume::LittleVolume() {
     static_assert(sizeof(State) <= sizeof memory, "Increase LittleFS inline storage");
     static_assert(alignof(State) <= alignof(std::max_align_t));
+    // Construct in the volume itself. LittleFS keeps pointers to these
+    // buffers and file configs, so the volume must stay at a stable address.
     new (memory) State{};
 }
 
@@ -167,6 +169,8 @@ Error LittleVolume::State::begin(Stream& s, View path) {
     return Error::handles;
 }
 
+// File::seek changes the VFS cursor only. Reconcile the native position
+// before either transfer, including an append after a backwards seek.
 Transfer LittleVolume::State::pull(Stream& s, char* dst, std::size_t n) {
     auto& f = handle(s).file;
     if (lfs_file_seek(&fs,&f,s.pos,LFS_SEEK_SET) < 0) return {Error::io,0};
@@ -257,6 +261,8 @@ Error LittleVolume::State::check_tree(char* path, std::size_t root, std::size_t 
             if (entry.type != LFS_TYPE_DIR) continue;
             auto pos = lfs_dir_tell(&fs,&dir);
             if (pos < 0) { rc = pos; break; }
+            // Save the next sibling before reusing the path buffer for the
+            // child. This permits a single open directory at any depth.
             resume[depth] = pos;
             resume[++depth] = 0;
             path[n] = '/';

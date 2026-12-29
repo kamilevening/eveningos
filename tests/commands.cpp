@@ -67,6 +67,14 @@ int main() {
     shell.execute("echo ok");
     if (out.text != "ok") return 8;
 
+    Shell atomic(out);
+    const Command group[] = {{"first", "temporary", echo}, {"bad name", "fails", echo}};
+    if (atomic.add_group(group) != Registration::invalid ||
+        atomic.add(group[0]) != Registration::ok) return 16;
+    out.text.clear();
+    atomic.execute("help");
+    if (out.text != "help - List registered commands\nfirst - temporary\n") return 17;
+
     Shell second(out);
     if (!register_system(second)) return 9;
     out.text.clear();

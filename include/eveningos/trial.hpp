@@ -16,6 +16,8 @@ public:
     }
 
     void reset() {
+        // A reset during testing abandons the trial. Only confirm() changes
+        // the known-good slot, so rollback requires no additional state.
         phase = phase == State::staged ? State::testing : State::stable;
     }
 

@@ -168,7 +168,7 @@ require a C compiler and build with `LFS_NO_MALLOC`.
    your storage. Report geometry in bytes and implement synchronous read,
    program, erase and sync. Return `Result::bad_block` for an unusable block
    and `Result::io` for other failures. See the [Linux image](platforms/linux/image.hpp)
-   and [simulator device](sim/flash.hpp). LittleFS maps the callbacks internally
+   and [simulator device](tests/memory_flash.hpp). LittleFS maps the callbacks internally
    and uses a block cycle count of 100.
 2. Provide at least two blocks of at least 256 bytes. Each block must contain
    a whole number of caches. Each cache must contain a whole number of both
@@ -188,6 +188,20 @@ for path-based operations, 16 bytes of lookahead and fixed metadata.
 16 through 4096. For a small target try `-DEVENINGOS_OPEN_FILES=1
 -DEVENINGOS_LFS_CACHE_BYTES=32` if the device geometry permits. Measure
 stack headroom and storage latency on the target.
+
+### Storage regression tests
+
+After `make test`, run the flash checks alone with
+`ctest --test-dir build -R 'littlefs|flash|block_device' --output-on-failure`.
+The host suite checks image locking, invalid geometry, failed device reads
+and syncs, full storage, directory rename limits and persistence across
+process restarts.
+
+The interruption test snapshots the simulated medium after the first
+successful program operation of a multi-block replacement. A fresh mount
+must see the old committed contents. This covers one interruption point.
+It does not simulate a torn program operation or validate real hardware.
+The FreeRTOS probe uses the same memory device for a separate remount test.
 
 ## File handles in 0.5.2
 
