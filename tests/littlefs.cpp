@@ -167,6 +167,12 @@ bool paths() {
     CHECK(fs.mount("f", volume) == Error::ok && fs.cd("/f") == Error::ok);
     CHECK(fs.mkdir("a") == Error::ok && fs.mkdir("a/b") == Error::ok);
     CHECK(fs.mkdir("a/c") == Error::ok);
+    CHECK(fs.mkdir("a/b") == Error::exists);
+    CHECK(fs.remove("a") == Error::not_empty);
+    CHECK(fs.write("a/file", "kept") == Error::ok);
+    CHECK(fs.cd("a/file") == Error::not_dir && fs.cwd() == "/f");
+    CHECK(fs.open("a/file/child").open_error() == Error::not_dir);
+    CHECK(contents(fs, "a/file", "kept"));
     std::string leaf(Vfs::max_path - View("/f/a/c/").size(), 'x');
     CHECK(fs.write("a/c/"+leaf, "safe") == Error::ok);
     CHECK(fs.move("a", "longer") == Error::too_long);

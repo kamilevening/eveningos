@@ -42,7 +42,26 @@ static bool check_service_errors() {
     return out.text == "Missing dependency\nDependency cycle\nStartup failed: bad\n";
 }
 
+static bool command_names() {
+    Capture out;
+    for (int value = 0; value < 256; ++value) {
+        const char name[] = {'x', static_cast<char>(value)};
+        Shell shell(out);
+        auto result = shell.add({{name, sizeof name}, "byte test", echo, nullptr, true});
+        if (value < 33 || value > 126) {
+            if (result != Registration::invalid) return false;
+        } else {
+            if (result != Registration::ok) return false;
+            out.text.clear();
+            shell.execute(std::string(name, sizeof name) + " arg");
+            if (out.text != "arg") return false;
+        }
+    }
+    return true;
+}
+
 int main() {
+    if (!command_names()) return 18;
     if (!check_service_errors()) return 15;
     Capture out;
     Shell shell(out);

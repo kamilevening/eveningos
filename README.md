@@ -37,9 +37,27 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 | Command | What runs |
 |---|---|
 | make test | Shell, registry, service and optional VFS checks plus a standalone application |
+| make coverage | Rebuild the simulator suite with GCC and report first-party C++ line coverage |
 | make sim | Host and C++ checks plus a scripted task on the FreeRTOS POSIX scheduler |
 | make run | Native interactive Linux shell with the in-memory A/B model |
 | make clean | Remove local build outputs |
+
+### Coverage and host checks
+
+Run `make coverage` on Linux or WSL with GCC and matching `gcov` supporting
+JSON output to stdout (tested with GCC 14). It uses a dedicated
+`build/coverage` directory, clears old execution counters and reports
+uncovered line numbers. Counts merge lines across executables and template
+instantiations. The report covers instrumented lines in core, include, modules,
+platforms and ports. It excludes vendor code, tests and simulator scaffolding.
+It does not measure branch coverage or code omitted from the build.
+
+The clock tests compile the actual FreeRTOS time adapter with controlled
+16-bit and 32-bit tick sources to exercise rollover and long delays without
+waiting in real time. The separate scheduler test uses the bundled FreeRTOS
+kernel. The Linux console tests require a pseudo-terminal. To run just these
+tests after a simulator build, use
+`ctest --test-dir build/sim -R 'clock|scheduler|console' --output-on-failure`.
 
 Equivalent preset commands are `cmake --preset sim`, `cmake --build --preset sim`, and `ctest --preset sim`. Substitute linux for sim to skip the kernel. The external consumer is a separate build via `make consumer`.
 
