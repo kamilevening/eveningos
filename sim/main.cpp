@@ -6,7 +6,7 @@
 #endif
 #include "../tests/services.hpp"
 #include <eveningos/branding.hpp>
-#include <eveningos/osal.hpp>
+#include <eveningos/runtime.hpp>
 #include <eveningos/shell.hpp>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -40,30 +40,34 @@ struct Tasks {
     }
 };
 
-static int result = 1;
-static void exercise(void*) {
+static bool console_probe() {
     Probe console;
     Shell shell(console);
     if (!register_system(shell) ||
         shell.add(Command::bind<Tasks>()) != Registration::ok ||
-        shell.add(Command::bind<Memory>()) != Registration::ok) {
-        vTaskEndScheduler();
-        for (;;) {}
-    }
-    osal::reset_epoch();
+        shell.add(Command::bind<Memory>()) != Registration::ok) return false;
     shell.execute("version");
     shell.execute("ps");
     shell.execute("free");
     osal::sleep_ms(21);
     shell.execute("uptime");
-    if (console.version_seen && osal::uptime_ms() >= 30 &&
-        shell.execute("reboot") == Action::reset) result = validation::check_services();
+    return console.version_seen && osal::uptime_ms() >= 30 &&
+           shell.execute("reboot") == Action::reset;
+}
+
+static int result = 1;
+static void exercise(void*) {
+    Services<0> services;
+    Runtime runtime(services);
+    if (runtime.boot() && console_probe() && runtime.request(SystemRequest::reboot) &&
+        runtime.process()) result = validation::check_services();
 #ifdef EVENINGOS_WITH_VFS
     if (!result) result = validation::check_vfs();
 #endif
 #ifdef EVENINGOS_FLASH
     if (!result) result = validation::check_flash();
 #endif
+    if (!runtime.shutdown()) result = 1;
     vTaskEndScheduler();
     for (;;) {}
 }

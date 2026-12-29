@@ -1,0 +1,118 @@
+#include <eveningos/runtime.hpp>
+#include <cstdio>
+#include <string>
+#include <type_traits>
+
+using namespace evening;
+static_assert(!std::is_copy_constructible_v<Runtime<2>>);
+static_assert(!std::is_move_constructible_v<Runtime<2>>);
+
+// Record clock reset, preparation, starts (A,B), stops (b,a), release and reset.
+static std::string events;
+namespace evening::osal {
+void reset_epoch() { events += 'T'; }
+}
+
+struct Node final : Service {
+    char id;
+    bool good = true;
+    explicit Node(char id) : id(id) {}
+    bool start() override { events += id; return true; }
+    bool healthy() const override { return good; }
+    void stop() override { events += char(id - 'A' + 'a'); }
+};
+
+struct Platform final : RuntimeHooks {
+    Runtime<2>* runtime = nullptr;
+    bool ready = true, clean = true;
+    void check_guard(SystemState expected) {
+        if (runtime->state() != expected || runtime->request(SystemRequest::shutdown) ||
+            runtime->boot() || runtime->shutdown() || runtime->process()) events += '!';
+    }
+    bool prepare() override {
+        check_guard(SystemState::starting);
+        events += 'P';
+        return ready;
+    }
+    bool release() override {
+        check_guard(SystemState::stopping);
+        events += 'R';
+        return clean;
+    }
+    void reboot() override {
+        check_guard(SystemState::stopping);
+        events += 'X';
+    }
+};
+
+static int exercise() {
+    Node driver('A'), client('B');
+    Services<2> services;
+    Platform board;
+    Runtime system(services, &board);
+    board.runtime = &system;
+    if (!services.add("client", client, {&driver})) return 1;
+    if (system.state() != SystemState::stopped || !system.shutdown() ||
+        system.request(SystemRequest::reboot) || system.process() || !events.empty()) return 2;
+
+    board.ready = false;
+    if (system.boot().error != RuntimeError::prepare ||
+        system.state() != SystemState::fault || events != "TPR") return 3;
+    events.clear();
+    board.ready = true;
+    auto missing = system.boot();
+    if (missing.error != RuntimeError::services || missing.cause != StartResult::missing ||
+        !missing.service.empty() || events != "TPR") return 4;
+
+    events.clear();
+    client.good = false;
+    if (!services.add("driver", driver)) return 5;
+    auto failed = system.boot();
+    if (failed.error != RuntimeError::services || failed.cause != StartResult::failed ||
+        failed.service != "client" || events != "TPABbaR" || system.process()) return 6;
+
+    events.clear();
+    client.good = true;
+    if (!system.boot() || system.state() != SystemState::running || system.boot() ||
+        !system.process() || system.request(SystemRequest::none) ||
+        !system.request(SystemRequest::reboot) || !system.request(SystemRequest::reboot) ||
+        system.request(SystemRequest::shutdown) || events != "TPAB") return 7;
+    events.clear();
+    if (!system.process() || !system.process() || events != "baRXTPAB") return 8;
+
+    // A failed release cancels reboot. A retry must only repeat release.
+    events.clear();
+    board.clean = false;
+    if (!system.request(SystemRequest::reboot) ||
+        system.process().error != RuntimeError::cleanup ||
+        system.state() != SystemState::fault || system.boot() || system.process() ||
+        system.request(SystemRequest::reboot) || events != "baR") return 9;
+    board.clean = true;
+    if (!system.shutdown() || !system.shutdown() || events != "baRR") return 10;
+
+    // A successful teardown can still be followed by a failed new boot.
+    events.clear();
+    if (!system.boot() || !system.request(SystemRequest::reboot)) return 11;
+    client.good = false;
+    auto restart = system.process();
+    if (restart.error != RuntimeError::services || restart.service != "client" ||
+        system.state() != SystemState::fault || events != "TPABbaRXTPABbaR") return 12;
+
+    events.clear();
+    board.clean = false;
+    auto rollback = system.boot();
+    if (rollback.error != RuntimeError::cleanup || rollback.service != "client" ||
+        rollback.cause != StartResult::failed || system.boot() || events != "TPABbaR") return 13;
+    board.clean = true;
+    client.good = true;
+    if (!system.shutdown() || !system.boot() || !system.request(SystemRequest::shutdown) ||
+        !system.process() || system.state() != SystemState::stopped ||
+        events != "TPABbaRRTPABbaR") return 14;
+    return 0;
+}
+
+int main() {
+    const auto result = exercise();
+    if (result) std::fprintf(stderr, "Runtime check %d failed, trace %s\n", result, events.c_str());
+    return result;
+}

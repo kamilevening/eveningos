@@ -15,24 +15,27 @@ class Demo {
     DemoService sensor, telemetry;
     Services<2> registry;
 public:
-    Demo() {
-        registry.add("telemetry", telemetry, {&sensor});
-        registry.add("sensor", sensor);
-        registry.start();
+    bool configure() {
+        return registry.add("telemetry", telemetry, {&sensor}) &&
+               registry.add("sensor", sensor);
     }
-    ~Demo() { registry.stop(); }
-    void restart() {
-        registry.stop();
-        registry.start();
-    }
-    void reset(Console& out) {
-        restart();
-        trial.reset();
-        status(out);
-    }
+    Services<2>& services() { return registry; }
+    void reboot() { trial.reset(); }
     bool install(Shell& shell) {
         return register_services(shell, registry) == Registration::ok &&
                shell.add(Command::bind<Update>(*this)) == Registration::ok;
+    }
+    void status(Console& out) const {
+        const char slots[]{trial.running(), trial.confirmed()};
+        out.write("model running=");
+        out.write({slots, 1});
+        out.write(" confirmed=");
+        out.write({slots + 1, 1});
+        switch (trial.state()) {
+            case Trial::State::stable: out.write(" stable\n"); break;
+            case Trial::State::staged: out.write(" staged\n"); break;
+            case Trial::State::testing: out.write(" trial\n"); break;
+        }
     }
 private:
     Trial trial;
@@ -51,18 +54,5 @@ private:
             return Action::keep;
         }
     };
-
-    void status(Console& out) const {
-        const char slots[]{trial.running(), trial.confirmed()};
-        out.write("model running=");
-        out.write({slots, 1});
-        out.write(" confirmed=");
-        out.write({slots + 1, 1});
-        switch (trial.state()) {
-            case Trial::State::stable: out.write(" stable\n"); break;
-            case Trial::State::staged: out.write(" staged\n"); break;
-            case Trial::State::testing: out.write(" trial\n"); break;
-        }
-    }
 };
 }

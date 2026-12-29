@@ -14,6 +14,7 @@ public:
     Vfs& operator=(const Vfs&) = delete;
     static constexpr std::size_t max_open = EVENINGOS_OPEN_FILES;
     static_assert(max_open > 0);
+    bool has_open_files() const;
     // Close all returned files before this Vfs is destroyed.
     [[nodiscard]] File open(View path, Mode mode = Mode::read);
     static constexpr std::size_t max_path = 80;

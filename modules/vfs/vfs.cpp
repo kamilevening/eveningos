@@ -31,11 +31,14 @@ static bool valid(View name) {
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == View::npos;
 }
 
-Vfs::~Vfs() {
-#ifndef NDEBUG
+bool Vfs::has_open_files() const {
     for (const auto& file : files)
-        assert(!file.stream.owner && "A File must not outlive its Vfs");
-#endif
+        if (file.stream.owner) return true;
+    return false;
+}
+
+Vfs::~Vfs() {
+    assert(!has_open_files() && "A File must not outlive its Vfs");
     for (const auto& m : mounts)
         if (m.volume) m.volume->claimed = false;
 }

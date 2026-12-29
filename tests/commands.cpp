@@ -1,10 +1,11 @@
 #include <eveningos/services/commands.hpp>
 #include <cstdio>
 #include <eveningos/shell.hpp>
-#include <eveningos/osal.hpp>
+#include <eveningos/runtime.hpp>
 #include <string>
 
 namespace evening::osal {
+void reset_epoch() {}
 std::uint64_t uptime_ms() { return UINT64_MAX; }
 }
 
@@ -60,7 +61,27 @@ static bool command_names() {
     return true;
 }
 
+static bool session_exit() {
+    struct Worker final : Service {
+        bool online = false;
+        bool start() override { online = true; return true; }
+        bool healthy() const override { return online; }
+        void stop() override { online = false; }
+    } worker;
+    Services<1> services;
+    Runtime runtime(services);
+    if (!services.add("worker", worker) || !runtime.boot()) return false;
+    {
+        Capture out;
+        Shell console(out);
+        if (!register_system(console) || console.execute("exit") != Action::quit) return false;
+    }
+    return runtime.process() && runtime.state() == SystemState::running &&
+           worker.online && runtime.shutdown() && !worker.online;
+}
+
 int main() {
+    if (!session_exit()) return 19;
     if (!command_names()) return 18;
     if (!check_service_errors()) return 15;
     Capture out;

@@ -1,33 +1,16 @@
 #include <eveningos/branding.hpp>
 #include <eveningos/shell.hpp>
-#include <eveningos/osal.hpp>
+#include "host.hpp"
 #include <cstdio>
 #include <sys/resource.h>
 #include <unistd.h>
 
-#ifdef EVENINGOS_DEMO
-#include "demo.hpp"
-#endif
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/commands.hpp>
-#endif
-#ifdef EVENINGOS_RAMFS
-#include <eveningos/ram/volume.hpp>
-#endif
-#ifdef EVENINGOS_PROCFS
-#include <eveningos/proc/volume.hpp>
-#endif
-#ifdef EVENINGOS_FLASH
-#include "image.hpp"
-#include <eveningos/littlefs/volume.hpp>
 #endif
 using namespace evening;
 class LinuxPort final : public Console {
 public:
-    void reset() {
-        osal::reset_epoch();
-        write(brand::banner);
-    }
     void write(std::string_view bytes) override {
         std::fwrite(bytes.data(), 1, bytes.size(), stdout);
     }
@@ -56,59 +39,22 @@ struct Memory {
     }
 };
 
-int main(int argc, char** argv) {
-#ifdef EVENINGOS_FLASH
-    static FlashImage image;
-    static vfs::LittleVolume disk;
-    const bool persistent = argc == 3 && std::string_view(argv[1]) == "--flash";
-    if (argc == 3 && std::string_view(argv[1]) == "--format-flash") {
-        if (image.create(argv[2]) && disk.format(image) == vfs::Error::ok) return 0;
-        std::fprintf(stderr, "Cannot create flash image. Choose a new, writable path.\n");
-        return 3;
-    }
-    if (persistent && (!image.attach(argv[2]) || disk.mount(image) != vfs::Error::ok)) {
-        std::fprintf(stderr,"Cannot mount flash image. Check path, lock, size or corruption. Existing images are never reformatted.\n");
-        return 3;
-    }
-    if (!persistent && argc != 1) {
-        std::fprintf(stderr, "Usage: eveningos [--format-flash NEW_FILE | --flash FILE]\n");
-        return 2;
-    }
-#else
-    (void)argv;
-    if (argc!=1) return 2;
-#endif
-    LinuxPort port;
-#ifdef EVENINGOS_DEMO
-    Demo demo;
-#endif
+enum class Session { closed, reboot, input_error, setup_error };
+
+static Session session(LinuxPort& port, Host& host) {
     Shell shell(port);
     if (!register_system(shell) ||
         shell.add(Command::bind<Processes>()) != Registration::ok ||
-        shell.add(Command::bind<Memory>()) != Registration::ok) return 2;
+        shell.add(Command::bind<Memory>()) != Registration::ok) return Session::setup_error;
 #ifdef EVENINGOS_DEMO
-    if (!demo.install(shell)) return 2;
+    if (!host.demo.install(shell)) return Session::setup_error;
+#else
+    (void)host;
 #endif
 #ifdef EVENINGOS_WITH_VFS
-#ifdef EVENINGOS_RAMFS
-    static vfs::RamVolume<> data;
+    if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif
-#ifdef EVENINGOS_PROCFS
-    vfs::ProcVolume proc;
-#endif
-    vfs::Vfs fs;
-#ifdef EVENINGOS_FLASH
-    if (persistent && fs.mount("flash", disk) != vfs::Error::ok) return 2;
-#endif
-#ifdef EVENINGOS_RAMFS
-    if (fs.mount("data", data) != vfs::Error::ok) return 2;
-#endif
-#ifdef EVENINGOS_PROCFS
-    if (fs.mount("proc", proc) != vfs::Error::ok) return 2;
-#endif
-    if (vfs::install(shell, fs) != Registration::ok) return 2;
-#endif
-    port.reset();
+    port.write(brand::banner);
     for (;;) {
         if (isatty(STDIN_FILENO)) port.write(brand::prompt);
         std::fflush(stdout);
@@ -125,17 +71,62 @@ int main(int argc, char** argv) {
         if (invalid || used > 95) port.write("Invalid line (95 printable ASCII bytes max)\n");
         else {
             auto action = shell.execute({line, used});
-            if (action == Action::quit) return 0;
-            if (action == Action::reset) {
-#ifdef EVENINGOS_DEMO
-                demo.reset(port);
-#endif
-#ifdef EVENINGOS_WITH_VFS
-                if (fs.cd("/") != vfs::Error::ok) return 2;
-#endif
-                port.reset();
-            }
+            if (action == Action::quit) return Session::closed;
+            if (action == Action::reset) return Session::reboot;
         }
-        if (c == EOF) return std::ferror(stdin) ? 1 : 0;
+        if (c == EOF) return std::ferror(stdin) ? Session::input_error : Session::closed;
+    }
+}
+
+static int failure(RuntimeResult result) {
+    if (result.error == RuntimeError::prepare)
+        std::fputs("Cannot prepare storage. Check path, lock, size or corruption. Existing images are never reformatted.\n", stderr);
+    else if (result.error == RuntimeError::cleanup)
+        std::fputs("Storage still busy or sync failed.\n", stderr);
+    else if (!result.service.empty())
+        std::fprintf(stderr, "Service failed to start: %.*s\n", int(result.service.size()), result.service.data());
+    else std::fputs("Cannot transition system state.\n", stderr);
+    return 3;
+}
+
+int main(int argc, char** argv) {
+    static Host host;
+#ifdef EVENINGOS_FLASH
+    if (argc == 3 && std::string_view(argv[1]) == "--format-flash") {
+        if (host.image.emplace().create(argv[2]) &&
+            host.disk.emplace().format(*host.image) == vfs::Error::ok) return 0;
+        std::fputs("Cannot create flash image. Choose a new, writable path.\n", stderr);
+        return 3;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "--flash") host.path = argv[2];
+    else if (argc != 1) {
+        std::fputs("Usage: eveningos [--format-flash NEW_FILE | --flash FILE]\n", stderr);
+        return 2;
+    }
+#else
+    (void)argv;
+    if (argc != 1) return 2;
+#endif
+#ifdef EVENINGOS_DEMO
+    if (!host.demo.configure()) return 2;
+#endif
+    Runtime runtime(host.services(), &host);
+    if (auto result = runtime.boot(); !result) return failure(result);
+
+    LinuxPort port;
+    for (;;) {
+        // The session and all command bindings expire before storage does.
+        const auto end = session(port, host);
+        if (end != Session::reboot) {
+            // The Linux process serves a single console. Firmware can keep running.
+            if (auto result = runtime.shutdown(); !result) return failure(result);
+            if (end == Session::setup_error) return 2;
+            return end == Session::input_error ? 1 : 0;
+        }
+        if (!runtime.request(SystemRequest::reboot)) return 3;
+        if (auto result = runtime.process(); !result) return failure(result);
+#ifdef EVENINGOS_DEMO
+        host.demo.status(port);
+#endif
     }
 }

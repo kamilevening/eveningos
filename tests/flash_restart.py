@@ -16,6 +16,8 @@ class Persistence(unittest.TestCase):
         result = subprocess.run(["./eveningos", option, self.image], input=commands,
                                 capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, expected, result.stderr)
+        if expected:
+            self.assertEqual(result.stdout, "")  # No console after failed preparation.
         return result.stdout.splitlines()[1:]
 
     def test_restart(self):
@@ -32,6 +34,14 @@ class Persistence(unittest.TestCase):
         self.assertEqual(self.invoke("--flash", "cat /flash/log/renamed\nrm /flash/log/renamed\n"
                                      "rm /flash/log\n"), ["saved"])
         self.assertEqual(self.invoke("--flash", "ls /flash\n"), [])
+
+    def test_logical_reboot(self):
+        self.invoke("--format-flash")
+        out = self.invoke("--flash", "cd /flash\nwrite log first\nreboot\npwd\ncat /flash/log\n"
+                          "write /flash/log second\nreboot\ncat /flash/log\nexit\n")
+        self.assertEqual([line for line in out if not line.startswith("model ") and
+                          "Linux host" not in line], ["/", "first", "second"])
+        self.assertEqual(self.invoke("--flash", "cat /flash/log\n"), ["second"])
 
     def test_links_are_rejected_without_changing_target(self):
         self.invoke("--format-flash")
