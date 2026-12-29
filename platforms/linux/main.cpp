@@ -10,8 +10,16 @@
 #endif
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/commands.hpp>
+#endif
+#ifdef EVENINGOS_RAMFS
 #include <eveningos/ram/volume.hpp>
+#endif
+#ifdef EVENINGOS_PROCFS
 #include <eveningos/proc/volume.hpp>
+#endif
+#ifdef EVENINGOS_FLASH
+#include "image.hpp"
+#include <eveningos/littlefs/volume.hpp>
 #endif
 using namespace evening;
 class LinuxPort final : public Console {
@@ -48,7 +56,28 @@ struct Memory {
     }
 };
 
-int main() {
+int main(int argc, char** argv) {
+#ifdef EVENINGOS_FLASH
+    static FlashImage image;
+    static vfs::LittleVolume disk;
+    const bool persistent = argc == 3 && std::string_view(argv[1]) == "--flash";
+    if (argc == 3 && std::string_view(argv[1]) == "--format-flash") {
+        if (image.create(argv[2]) && disk.format(image) == vfs::Error::ok) return 0;
+        std::fprintf(stderr, "Cannot create flash image. Choose a new, writable path.\n");
+        return 3;
+    }
+    if (persistent && (!image.attach(argv[2]) || disk.mount(image) != vfs::Error::ok)) {
+        std::fprintf(stderr,"Cannot mount flash image. Check path, lock, size or corruption. Existing images are never reformatted.\n");
+        return 3;
+    }
+    if (!persistent && argc != 1) {
+        std::fprintf(stderr, "Usage: eveningos [--format-flash NEW_FILE | --flash FILE]\n");
+        return 2;
+    }
+#else
+    (void)argv;
+    if (argc!=1) return 2;
+#endif
     LinuxPort port;
 #ifdef EVENINGOS_DEMO
     Demo demo;
@@ -61,12 +90,23 @@ int main() {
     if (!demo.install(shell)) return 2;
 #endif
 #ifdef EVENINGOS_WITH_VFS
+#ifdef EVENINGOS_RAMFS
     static vfs::RamVolume<> data;
+#endif
+#ifdef EVENINGOS_PROCFS
     vfs::ProcVolume proc;
+#endif
     vfs::Vfs fs;
-    if (fs.mount("data", data) != vfs::Error::ok ||
-        fs.mount("proc", proc) != vfs::Error::ok ||
-        vfs::install(shell, fs) != Registration::ok) return 2;
+#ifdef EVENINGOS_FLASH
+    if (persistent && fs.mount("flash", disk) != vfs::Error::ok) return 2;
+#endif
+#ifdef EVENINGOS_RAMFS
+    if (fs.mount("data", data) != vfs::Error::ok) return 2;
+#endif
+#ifdef EVENINGOS_PROCFS
+    if (fs.mount("proc", proc) != vfs::Error::ok) return 2;
+#endif
+    if (vfs::install(shell, fs) != Registration::ok) return 2;
 #endif
     port.reset();
     for (;;) {

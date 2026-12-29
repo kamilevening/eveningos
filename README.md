@@ -1,4 +1,4 @@
-# EveningOS 0.5.2-dev · Linux and FreeRTOS
+# EveningOS 0.5.3-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -68,7 +68,8 @@ rm archive/status.txt
 rm archive
 ```
 
-- `/data` uses RAM. Files survive the demo's logical reboot, which resets the working directory to root. Exiting the process loses all files. Nothing is written to flash or disk.
+- `/data` uses RAM. Files survive the demo's logical reboot, which resets the working directory to root. Exiting the process discards files on this mount.
+- `/flash` uses LittleFS when launched with `--flash IMAGE`.
 - `/proc` generates read-only values when read. The uptime unit is milliseconds.
 - `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining nonempty text on that line. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
 - Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards, quoting or redirection.
@@ -81,7 +82,7 @@ rm archive
 
 ### Integration
 
-The Linux demo includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link `eveningos_vfs`. Plain RAM access needs neither a shell instance nor a clock. ProcVolume needs the OSAL uptime provider.
+The Linux demo includes the VFS by default. The minimal executable never links it. For an optional build without VFS use `cmake -S . -B build/off -DEVENINGOS_VFS=OFF`. When embedding EveningOS, set `EVENINGOS_VFS` to `ON` before `add_subdirectory` and link the required filesystem targets below. Plain RAM access needs neither a shell instance nor a clock. ProcVolume needs the OSAL uptime provider.
 
 ```cpp
 #include <eveningos/ram/volume.hpp>
@@ -108,11 +109,89 @@ Call once before dispatch. Keep mounted volumes alive longer than the VFS, and t
 
 The full demo leaves five slots available. Use `cmake -S . -B build/custom -DEVENINGOS_COMMAND_CAPACITY=32` for extra commands. All targets linking the core inherit the same capacity. A failed VFS registration rolls back its entire command group.
 
-A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. No persistent storage driver, access control or flash recovery is included.
+A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. The optional LittleFS driver uses the same interface. There is no access control.
+
+## Filesystem modules
+
+The VFS depends only on the Volume contract. Filesystem targets publish their
+own include directories under `modules/filesystems/`. Existing RAM and Proc
+include spellings still work after linking the corresponding targets.
+
+| Target | CMake switch | Public header |
+|---|---|---|
+| eveningos_vfs | EVENINGOS_VFS | eveningos/vfs/vfs.hpp |
+| eveningos_ramfs | EVENINGOS_RAMFS | eveningos/ram/volume.hpp |
+| eveningos_procfs | EVENINGOS_PROCFS | eveningos/proc/volume.hpp |
+| eveningos_littlefs | EVENINGOS_LITTLEFS | eveningos/littlefs/volume.hpp |
+
+Each backend links the VFS transitively. RamFS is a header-only template.
+The independent `eveningos_storage` interface exposes block devices even in a
+build without the VFS. Only the LittleFS module compiles against the vendor C
+headers. Its state is constructed in fixed, aligned inline storage with a
+compile-time size and alignment check.
+
+To add a backend, implement `Volume` in a new module and register it with
+`fs.mount` at platform startup. Consume `storage::BlockDevice` for compatible
+erase-before-program devices. Filesystems that require rewritable sectors
+may need an additional translation layer. Changing filesystem formats also
+requires a data migration plan.
+
+## Persistent files in 0.5.3
+
+Build with `make test`. The Linux demo includes LittleFS by default. Without
+arguments it runs entirely in memory. To try persistence, choose a new file
+outside the build directory and run the first command once.
+
+```sh
+./build/eveningos --format-flash eveningos.img
+printf 'write /flash/message hello\nexit\n' | ./build/eveningos --flash eveningos.img
+printf 'cat /flash/message\n' | ./build/eveningos --flash eveningos.img
+```
+
+The second process prints `hello`. For interactive use, run
+`./build/eveningos --flash eveningos.img`. The image holds 64 erase blocks of
+4096 bytes (256 KiB total) with 16-byte reads and programming units. A
+program operation can clear bits. Erasing restores all bits to one. Only
+one process can mount the image. Formatting refuses existing paths. Mount
+failures leave the image in place and never trigger formatting. Preserve a
+copy of a damaged image before attempting recovery.
+
+### Embedded integration
+
+For RAM-only builds use `-DEVENINGOS_LITTLEFS=OFF -DEVENINGOS_PROCFS=OFF`. When using
+`add_subdirectory`, enable both `EVENINGOS_VFS` and `EVENINGOS_LITTLEFS`
+before adding the project. Link `eveningos_littlefs` and include
+`<eveningos/littlefs/volume.hpp>`. The included LittleFS 2.11.2 sources
+require a C compiler and build with `LFS_NO_MALLOC`.
+
+1. Implement [BlockDevice](include/eveningos/storage/block_device.hpp) for
+   your storage. Report geometry in bytes and implement synchronous read,
+   program, erase and sync. Return `Result::bad_block` for an unusable block
+   and `Result::io` for other failures. See the [Linux image](platforms/linux/image.hpp)
+   and [simulator device](sim/flash.hpp). LittleFS maps the callbacks internally
+   and uses a block cycle count of 100.
+2. Provide at least two blocks of at least 256 bytes. Each block must contain
+   a whole number of caches. Each cache must contain a whole number of both
+   read and programming units.
+3. During explicit provisioning only, call `volume.format(device)` on dedicated
+   storage. This destroys previous contents. On normal boots call
+   `volume.mount(device)`, then `fs.mount("flash", volume)`. Check each result
+   for `Error::ok`. Never format automatically on mount failure.
+4. Use one owning task. Keep the device alive longer than the volume and
+   close all files before destroying the VFS and volume. Check `flush()`
+   and `close()` for delayed write errors. The hardware port must implement
+   durable sync. This release includes no MCU flash driver.
+
+The volume reserves two device caches, a cache for each open slot, one
+for path-based operations, 16 bytes of lookahead and fixed metadata.
+`EVENINGOS_LFS_CACHE_BYTES` defaults to 256 and accepts powers of two from
+16 through 4096. For a small target try `-DEVENINGOS_OPEN_FILES=1
+-DEVENINGOS_LFS_CACHE_BYTES=32` if the device geometry permits. Measure
+stack headroom and storage latency on the target.
 
 ## File handles in 0.5.2
 
-Link `eveningos_vfs` and include `<eveningos/vfs/vfs.hpp>`. The RAM volume supports binary streaming. The generated files under `/proc` still use the callback API and return `Error::unsupported` from open.
+Link `eveningos_vfs` and include `<eveningos/vfs/vfs.hpp>`. RAM and LittleFS volumes support binary streaming. The generated files under `/proc` still use the callback API and return `Error::unsupported` from open.
 
 ```cpp
 evening::vfs::Error append_record(evening::vfs::Vfs& fs, evening::vfs::View record) {
@@ -206,7 +285,7 @@ The first stop reports `In use by telemetry`. Disabling telemetry changes only t
 | `service enable NAME` / `service disable NAME` | Change autostart only. Disabled services can still start manually or as dependencies |
 | `service start` / `service stop` / `service restart` | Start enabled services and dependencies, stop all, or stop all and start enabled services |
 
-Flags survive the demo's logical reboot in RAM. Exit clears them. There is no persistent storage yet.
+Flags survive the demo's logical reboot in RAM. Exit clears them. The demo does not save service settings to the flash volume.
 
 To use this outside the demo, include `<eveningos/services/commands.hpp>` and check that `evening::register_services(shell, registry)` returns `evening::Registration::ok`. Keep the registry alive for the entire session. The optional fourth argument of `add` sets initial autostart. Use `status` for a three-argument visitor (name, state, enabled) or retain the two-argument `inspect` API. Names are case-sensitive printable ASCII without spaces. The full dependency graph must be valid before any launch.
 
@@ -242,7 +321,7 @@ The generated header sets the banner, version text and interactive prompt. Targe
 - The shell uses a synchronous Console and returns actions to its caller. The caller owns reboot semantics. Linux resets the epoch and retains trial state until exit.
 - The A/B model has no signature verification, persistent state or actual images. Never wire its confirmation command to a device bootloader.
 - The POSIX probe exercises a real task and delay at 100 Hz. Host scheduling, simulated heap, stacks and timing cannot predict MCU performance. The simulator uses heap_4 for task allocation. The shell itself uses fixed storage.
-- EveningOS is [Apache-2.0](LICENSE). The bundled FreeRTOS subset retains its [MIT licence](vendor/kernel/LICENSE.md).
+- EveningOS is [Apache-2.0](LICENSE). LittleFS retains its [BSD licence](vendor/littlefs/LICENSE.md). The bundled FreeRTOS subset retains its [MIT licence](vendor/kernel/LICENSE.md).
 
 ## Porting into a FreeRTOS application
 

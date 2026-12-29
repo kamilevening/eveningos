@@ -1,3 +1,6 @@
+#ifdef EVENINGOS_FLASH
+#include "flash.hpp"
+#endif
 #ifdef EVENINGOS_WITH_VFS
 #include "../tests/vfs.hpp"
 #endif
@@ -57,6 +60,9 @@ static void exercise(void*) {
         shell.execute("reboot") == Action::reset) result = validation::check_services();
 #ifdef EVENINGOS_WITH_VFS
     if (!result) result = validation::check_vfs();
+#endif
+#ifdef EVENINGOS_FLASH
+    if (!result) result = validation::check_flash();
 #endif
     vTaskEndScheduler();
     for (;;) {}
