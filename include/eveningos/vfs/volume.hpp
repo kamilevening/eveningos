@@ -5,7 +5,7 @@
 namespace evening::vfs {
 using View = std::string_view;
 enum class Error { ok, invalid, too_long, missing, exists, not_dir, is_dir,
-                   not_empty, read_only, busy, full, too_large, io, cross_volume };
+                   not_empty, read_only, busy, full, too_large, io, cross_volume, closed, mode, unsupported, handles };
 View message(Error error);
 
 enum class Op { directory, list, read, write, mkdir, remove, touch };
@@ -17,7 +17,30 @@ struct Output {
 
 // Synchronous. Paths are canonical and relative to the mount, without a
 // leading slash. An empty path is the volume root. Never retain input views.
+enum class Mode { read, truncate, append, update };
+struct Transfer {
+    Error error;
+    std::size_t count;
+    bool eof = false;
+};
+
+struct Volume;
+struct Stream {
+    Volume* owner = nullptr;
+    void* native = nullptr;
+    Mode mode{};
+    std::size_t pos = 0, length = 0;
+};
+
+// begin sets native and length, cleaning up on failure. The VFS maintains
+// pos and length from transfer counts, including partial transfers on error.
+// Do not retain Stream references. finish must release resources even on error.
 struct Volume {
+    virtual Error begin(Stream&, View) { return Error::unsupported; }
+    virtual Transfer pull(Stream&, char*, std::size_t) { return {Error::unsupported, 0}; }
+    virtual Transfer push(Stream&, View) { return {Error::unsupported, 0}; }
+    virtual Error sync(Stream&) { return Error::ok; }
+    virtual Error finish(Stream&) { return Error::ok; }
     virtual Error access(Op op, View path, View data, Output out) = 0;
     // Exact destination, never overwrite. Reject before modifying any node
     // if a descendant's new relative path would exceed the supplied limit.

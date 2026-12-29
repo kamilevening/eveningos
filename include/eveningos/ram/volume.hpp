@@ -58,6 +58,30 @@ class RamVolume final : public Volume {
         }
         return Error::ok;
     }
+    Error begin(Stream& s, View path) override {
+        if (s.mode == Mode::append || s.mode == Mode::truncate) {
+            auto rc = access(s.mode == Mode::append ? Op::touch : Op::write, path, {}, {});
+            if (rc != Error::ok) return rc;
+        }
+        auto* node = find(path);
+        if (!node) return Error::missing;
+        if (node->directory) return Error::is_dir;
+        s.native = node;
+        s.length = node->size;
+        return Error::ok;
+    }
+    Transfer pull(Stream& s, char* dst, std::size_t n) override {
+        auto& node = *static_cast<Node*>(s.native);
+        std::memcpy(dst, node.bytes.data() + s.pos, n);
+        return {Error::ok, n};
+    }
+    Transfer push(Stream& s, View data) override {
+        auto& node = *static_cast<Node*>(s.native);
+        if (data.size() > Bytes - s.pos) return {Error::too_large, 0};
+        std::memmove(node.bytes.data() + s.pos, data.data(), data.size());
+        node.size = std::max(node.size, s.pos + data.size());
+        return {Error::ok, data.size()};
+    }
     Error access(Op op, View path, View data, Output out) override {
         if (path.size() >= Vfs::max_path) return Error::too_long;
         Node* node = path.empty() ? nullptr : find(path);

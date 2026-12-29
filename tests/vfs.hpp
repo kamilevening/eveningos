@@ -1,4 +1,5 @@
 #pragma once
+#include "streams.hpp"
 #include <eveningos/ram/volume.hpp>
 #include <eveningos/vfs/commands.hpp>
 
@@ -54,6 +55,9 @@ inline int check_vfs() {
     if (fs.mount("..", c) != Error::invalid || fs.mount("0123456789abcdef", c) != Error::too_long ||
         fs.mount("c", c) != Error::ok || fs.mount("d", d) != Error::ok ||
         fs.mount("e", e) != Error::full) return 17;
-    return 0;
+    RamVolume<2,8> stream_ram;
+    Vfs isolated;
+    if (isolated.mount("ram",stream_ram)!=Error::ok || isolated.cd("/ram")!=Error::ok) return 30;
+    return streams(isolated);
 }
 }

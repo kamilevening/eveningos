@@ -17,6 +17,10 @@ View message(Error error) {
         case Error::full: return "no space";
         case Error::too_large: return "file too large";
         case Error::cross_volume: return "cross-volume move";
+        case Error::closed: return "closed file";
+        case Error::mode: return "wrong open mode";
+        case Error::unsupported: return "unsupported operation";
+        case Error::handles: return "open file limit";
         case Error::io: return "I/O error";
     }
     return "unknown error";
@@ -110,6 +114,8 @@ Error Vfs::access(Op op, View path, View data, Output out) {
     }
     if (p.relative().empty() && op != Op::list && op != Op::directory)
         return op == Op::read ? Error::is_dir : Error::read_only;
+    if ((op == Op::remove || op == Op::write || op == Op::touch) && locked(p.full()))
+        return Error::busy;
     if (op == Op::remove && busy(p.full())) return Error::busy;
     if (p.directory_only && op == Op::read) return Error::is_dir;
     const auto result = p.volume->access(op, p.relative(), data, out);
@@ -125,7 +131,7 @@ Error Vfs::move(View source, View destination) {
     auto error = resolve(source, from);
     if (error != Error::ok) return error;
     if (from.relative().empty()) return Error::read_only;
-    if (busy(from.full())) return Error::busy;
+    if (busy(from.full()) || locked(from.full())) return Error::busy;
     error = resolve(destination, to);
     if (error != Error::ok) return error;
     if (!to.volume) return Error::read_only;

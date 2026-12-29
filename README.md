@@ -1,4 +1,4 @@
-# EveningOS 0.5.1-dev · Linux and FreeRTOS
+# EveningOS 0.5.2-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -108,7 +108,36 @@ Call once before dispatch. Keep mounted volumes alive longer than the VFS, and t
 
 The full demo leaves five slots available. Use `cmake -S . -B build/custom -DEVENINGOS_COMMAND_CAPACITY=32` for extra commands. All targets linking the core inherit the same capacity. A failed VFS registration rolls back its entire command group.
 
-A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. No persistent storage driver, open file handles, access control or flash recovery is included.
+A new backend implements `Volume::access` with a canonical mount-relative path. The root is an empty view. Implement directory checks, listing, reading, replacement, directory creation and deletion. Backend calls are virtual only at the volume boundary. The portable layer uses fixed storage. No persistent storage driver, access control or flash recovery is included.
+
+## File handles in 0.5.2
+
+Link `eveningos_vfs` and include `<eveningos/vfs/vfs.hpp>`. The RAM volume supports binary streaming. The generated files under `/proc` still use the callback API and return `Error::unsupported` from open.
+
+```cpp
+evening::vfs::Error append_record(evening::vfs::Vfs& fs, evening::vfs::View record) {
+    using namespace evening::vfs;
+    auto f = fs.open("/data/log", Mode::append);
+    if (!f) return f.open_error();
+    auto result = f.write(record);
+    if (result.error != Error::ok) return result.error;
+    if (result.count != record.size()) return Error::io;
+    return f.close();
+}
+```
+
+| Mode | On open | Allowed operations |
+|---|---|---|
+| `read` (default) | Existing file, start | Read |
+| `update` | Existing file, start | Read and overwrite |
+| `truncate` | Create or empty | Write |
+| `append` | Create or keep | Write at end even after seeking |
+
+`seek(offset)` accepts absolute offsets from zero through `size()`. Check the error and byte count on every transfer. A successful read can return data and set `eof` together. `tell()` advances by the transferred count. RAM writes exceeding capacity fail without changing the data.
+
+Each VFS has four fixed slots by default. Set `-DEVENINGOS_OPEN_FILES=1` for a smaller build. Exhaustion returns `Error::handles` before opening or truncating a file. A live handle blocks a second open, path-based mutations of that file and moves or removal of its ancestors. Use one owning task and mount a volume in only one VFS at a time.
+
+A move transfers ownership. Keep the VFS and volume alive until all handles close. Destruction closes automatically. Call `flush()` to synchronise and `close()` explicitly to observe final errors. Close releases the slot even on failure. See [stream tests](tests/streams.hpp) and [backend hooks](include/eveningos/vfs/volume.hpp).
 
 ## Adding a command
 

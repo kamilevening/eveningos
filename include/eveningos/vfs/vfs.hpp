@@ -1,10 +1,19 @@
 #pragma once
-#include <eveningos/vfs/volume.hpp>
+#include <eveningos/vfs/file.hpp>
 #include <array>
 
 namespace evening::vfs {
+#ifndef EVENINGOS_OPEN_FILES
+#define EVENINGOS_OPEN_FILES 4
+#endif
 class Vfs {
 public:
+    Vfs() = default;
+    Vfs(const Vfs&) = delete;
+    Vfs& operator=(const Vfs&) = delete;
+    static constexpr std::size_t max_open = EVENINGOS_OPEN_FILES;
+    static_assert(max_open > 0);
+    [[nodiscard]] File open(View path, Mode mode = Mode::read);
     static constexpr std::size_t max_path = 80;
     static constexpr std::size_t max_mounts = 4;
     [[nodiscard]] Error mount(View name, Volume& volume);
@@ -29,6 +38,13 @@ private:
     };
     Error resolve(View path, Path& result) const;
     bool busy(View full) const;
+    struct Slot {
+        Stream stream;
+        std::array<char, max_path> name{};
+        std::size_t length = 0;
+    };
+    std::array<Slot, max_open> files{};
+    bool locked(View path) const;
     struct Mount {
         std::array<char, 16> name{};
         Volume* volume = nullptr;
