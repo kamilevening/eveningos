@@ -41,16 +41,11 @@ struct Memory {
 
 enum class Session { closed, reboot, input_error, setup_error };
 
-static Session session(LinuxPort& port, Host& host) {
+static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
     Shell shell(port);
     if (!register_system(shell) ||
         shell.add(Command::bind<Processes>()) != Registration::ok ||
         shell.add(Command::bind<Memory>()) != Registration::ok) return Session::setup_error;
-#ifdef EVENINGOS_DEMO
-    if (!host.demo.install(shell)) return Session::setup_error;
-#else
-    (void)host;
-#endif
 #ifdef EVENINGOS_WITH_VFS
     if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif
@@ -107,10 +102,7 @@ int main(int argc, char** argv) {
     (void)argv;
     if (argc != 1) return 2;
 #endif
-#ifdef EVENINGOS_DEMO
-    if (!host.demo.configure()) return 2;
-#endif
-    Runtime runtime(host.services(), &host);
+    Runtime runtime(&host);
     if (auto result = runtime.boot(); !result) return failure(result);
 
     LinuxPort port;
@@ -125,8 +117,5 @@ int main(int argc, char** argv) {
         }
         if (!runtime.request(SystemRequest::reboot)) return 3;
         if (auto result = runtime.process(); !result) return failure(result);
-#ifdef EVENINGOS_DEMO
-        host.demo.status(port);
-#endif
     }
 }

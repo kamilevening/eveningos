@@ -1,6 +1,6 @@
 #pragma once
 #include <eveningos/littlefs/volume.hpp>
-#include "../tests/memory_flash.hpp"
+#include "../memory_flash.hpp"
 
 namespace validation {
 inline int check_flash() {

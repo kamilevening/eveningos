@@ -1,6 +1,8 @@
 #include <eveningos/services/commands.hpp>
 #include <cstdio>
-#include <eveningos/shell.hpp>
+#ifdef EVENINGOS_WITH_VFS
+#include <eveningos/vfs/commands.hpp>
+#endif
 #include <eveningos/runtime.hpp>
 #include <string>
 
@@ -61,13 +63,62 @@ static bool command_names() {
     return true;
 }
 
+struct Worker final : Service {
+    bool online = false;
+    bool start() override { online = true; return true; }
+    bool healthy() const override { return online; }
+    void stop() override { online = false; }
+};
+
+static bool service_commands() {
+    Worker driver, client;
+    Services<2> services;
+    Runtime runtime(services);
+    Capture out;
+    Shell shell(out);
+    if (!services.add("client", client, {&driver}) || !services.add("driver", driver) ||
+        !runtime.boot() || register_services(shell, services) != Registration::ok) return false;
+
+    auto check = [&](std::string_view command, std::string_view expected) {
+        out.text.clear();
+        return shell.execute(command) == Action::keep && out.text == expected;
+    };
+    constexpr auto both = "driver healthy autostart=on\nclient healthy autostart=on\n";
+    constexpr auto usage = "Usage: service list | status [name] | start/stop/restart [name] | enable/disable NAME\n";
+    if (!check("service stop driver", "In use by client\n") ||
+        !check("service restart driver", "In use by client\n") ||
+        !check("service disable", usage) || !check("service stop client extra", usage) ||
+        !check("service status absent", "Unknown service: absent\n") ||
+        !check("service disable absent", "Unknown service: absent\n") ||
+        !check("service restart absent", "Unknown service: absent\n") ||
+        !check("service stop absent", "Unknown service: absent\n") ||
+        !check("service\t list", both)) return false;
+    if (!check("service disable client", "client healthy autostart=off\n") ||
+        !runtime.request(SystemRequest::reboot) || !runtime.process() ||
+        !check("service status client", "client stopped autostart=off\n") ||
+        !check("service enable client", "client stopped autostart=on\n") ||
+        !check("service start client", "client healthy autostart=on\n") ||
+        !check("service stop", "driver stopped autostart=on\nclient stopped autostart=on\n") ||
+        !check("service start", both) ||
+        !check("service disable driver", "driver healthy autostart=off\n") ||
+        !check("service restart", "driver healthy autostart=off\nclient healthy autostart=on\n"))
+        return false;
+    return bool(runtime.shutdown());
+}
+
+#ifdef EVENINGOS_WITH_VFS
+static bool vfs_registration() {
+    Capture out;
+    vfs::Vfs fs;
+    Shell shell(out);
+    return shell.add({"rm", "existing", echo}) == Registration::ok &&
+           vfs::install(shell, fs) == Registration::duplicate &&
+           shell.add({"pwd", "rolled back", echo}) == Registration::ok;
+}
+#endif
+
 static bool session_exit() {
-    struct Worker final : Service {
-        bool online = false;
-        bool start() override { online = true; return true; }
-        bool healthy() const override { return online; }
-        void stop() override { online = false; }
-    } worker;
+    Worker worker;
     Services<1> services;
     Runtime runtime(services);
     if (!services.add("worker", worker) || !runtime.boot()) return false;
@@ -81,6 +132,10 @@ static bool session_exit() {
 }
 
 int main() {
+#ifdef EVENINGOS_WITH_VFS
+    if (!vfs_registration()) return 21;
+#endif
+    if (!service_commands()) return 20;
     if (!session_exit()) return 19;
     if (!command_names()) return 18;
     if (!check_service_errors()) return 15;

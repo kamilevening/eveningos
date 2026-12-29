@@ -35,13 +35,6 @@ class Console(unittest.TestCase):
         lines = self.session(b" "*8192 + b"exit\necho alive\n")
         self.assertEqual(lines, [b"Invalid line (95 printable ASCII bytes max)", b"alive"])
 
-    def test_argument_errors_preserve_service_state(self):
-        lines = self.session(b"service disable telemetry extra\nservice stop sensor extra\n"
-                             b"service disable absent\nservice restart absent\nservice list\n")
-        self.assertTrue(all(line.startswith(b"Usage: service ") for line in lines[:2]))
-        self.assertEqual(lines[2:], [b"Unknown service: absent"]*2 +
-                         [b"sensor healthy autostart=on", b"telemetry healthy autostart=on"])
-
     def test_tty_prompts(self):
         # Keep stdout on a pipe so the terminal's input echo cannot fake output.
         master, slave = os.openpty()

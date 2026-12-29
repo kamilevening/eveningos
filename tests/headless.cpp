@@ -1,4 +1,5 @@
 #include <eveningos/runtime.hpp>
+#include <eveningos/osal.hpp>
 #ifdef EVENINGOS_FREERTOS
 #include "FreeRTOS.h"
 #include "task.h"

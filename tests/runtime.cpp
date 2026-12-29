@@ -4,8 +4,10 @@
 #include <type_traits>
 
 using namespace evening;
-static_assert(!std::is_copy_constructible_v<Runtime<2>>);
-static_assert(!std::is_move_constructible_v<Runtime<2>>);
+static_assert(!std::is_copy_constructible_v<Runtime>);
+static_assert(!std::is_move_constructible_v<Runtime>);
+static_assert(!std::is_copy_constructible_v<Lifecycle>);
+static_assert(!std::is_copy_assignable_v<Lifecycle>);
 
 // Record clock reset, preparation, starts (A,B), stops (b,a), release and reset.
 static std::string events;
@@ -23,7 +25,7 @@ struct Node final : Service {
 };
 
 struct Platform final : RuntimeHooks {
-    Runtime<2>* runtime = nullptr;
+    Runtime* runtime = nullptr;
     bool ready = true, clean = true;
     void check_guard(SystemState expected) {
         if (runtime->state() != expected || runtime->request(SystemRequest::shutdown) ||
@@ -111,7 +113,20 @@ static int exercise() {
     return 0;
 }
 
+// A client receives only the request interface. It cannot run the transition.
+static bool request_only() {
+    Runtime owner;
+    Lifecycle& client = owner.lifecycle();
+    if (client.request(SystemRequest::shutdown) || !owner.boot()) return false;
+    if (!client.request(SystemRequest::reboot) || client.request(SystemRequest::shutdown) ||
+        client.state() != SystemState::running || events != "T") return false;
+    if (!owner.process() || events != "TT" || !client.request(SystemRequest::shutdown)) return false;
+    return owner.process() && client.state() == SystemState::stopped;
+}
+
 int main() {
+    if (!request_only()) return 15;
+    events.clear();
     const auto result = exercise();
     if (result) std::fprintf(stderr, "Runtime check %d failed, trace %s\n", result, events.c_str());
     return result;

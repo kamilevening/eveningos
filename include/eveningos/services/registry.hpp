@@ -15,8 +15,17 @@ protected:
 
 enum class StartResult { ok, missing, cycle, failed, unknown, in_use };
 
+// The runtime only needs whole-registry operations, independent of capacity.
+struct ServiceRegistry {
+    virtual StartResult start() = 0;
+    virtual void stop() = 0;
+    virtual std::string_view error_service() const = 0;
+protected:
+    ~ServiceRegistry() = default;
+};
+
 template<std::size_t Capacity>
-class Services {
+class Services final : public ServiceRegistry {
     struct Entry {
         std::string_view name;
         Service* service;
@@ -129,9 +138,9 @@ public:
         return true;
     }
 
-    std::string_view error_service() const { return detail; }
+    std::string_view error_service() const override { return detail; }
 
-    StartResult start() { return launch(nullptr); }
+    StartResult start() override { return launch(nullptr); }
 
     StartResult start(std::string_view name) {
         detail = {};
@@ -168,7 +177,7 @@ public:
         return result == StartResult::ok ? start(name) : result;
     }
 
-    void stop() {
+    void stop() override {
         detail = {};
         if (!planned) return;
         for (auto i = count; i > 0; --i) halt(entries[order[i-1]]);

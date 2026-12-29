@@ -1,7 +1,6 @@
 #pragma once
 #include "streams.hpp"
 #include <eveningos/ram/volume.hpp>
-#include <eveningos/vfs/commands.hpp>
 
 namespace validation {
 inline int check_vfs() {

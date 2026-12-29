@@ -1,8 +1,5 @@
 #pragma once
 #include <eveningos/runtime.hpp>
-#ifdef EVENINGOS_DEMO
-#include "demo.hpp"
-#endif
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/vfs.hpp>
 #include <optional>
@@ -20,15 +17,6 @@
 
 namespace evening {
 struct Host final : RuntimeHooks {
-#ifdef EVENINGOS_DEMO
-    Demo demo;
-    auto& services() { return demo.services(); }
-    void reboot() override { demo.reboot(); }
-#else
-    Services<0> empty;
-    auto& services() { return empty; }
-#endif
-
 #ifdef EVENINGOS_WITH_VFS
     // Backing storage and the image lock survive logical reboots. Each boot
     // gets fresh mounts and a fresh working directory.

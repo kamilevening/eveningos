@@ -2,10 +2,6 @@
 #include <cstdio>
 #include "vfs.hpp"
 using namespace evening;
-struct Null : Console {
-    void write(std::string_view) override {}
-};
-static Action noop(Console&, std::string_view, void*) { return Action::keep; }
 namespace {
 using namespace evening::vfs;
 struct FaultVolume final : Volume {
@@ -41,13 +37,8 @@ int main(int argc, char** argv) {
     }
     if (argc != 1) return 2;
     if (int error = check_failures()) return error;
-    Null out;
-    Shell shell(out);
     vfs::RamVolume<vfs::Vfs::max_open+1, 4> ram;
     vfs::Vfs fs;
-    if (shell.add({"rm", "existing", noop}) != Registration::ok ||
-        vfs::install(shell, fs) != Registration::duplicate ||
-        shell.add({"pwd", "rolled back", noop}) != Registration::ok) return 11;
     if (vfs::message(vfs::Error::io) != "I/O error" ||
         vfs::message(vfs::Error::too_large) != "file too large" ||
         vfs::message(vfs::Error::ok) != "ok") return 18;

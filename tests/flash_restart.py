@@ -39,8 +39,8 @@ class Persistence(unittest.TestCase):
         self.invoke("--format-flash")
         out = self.invoke("--flash", "cd /flash\nwrite log first\nreboot\npwd\ncat /flash/log\n"
                           "write /flash/log second\nreboot\ncat /flash/log\nexit\n")
-        self.assertEqual([line for line in out if not line.startswith("model ") and
-                          "Linux host" not in line], ["/", "first", "second"])
+        self.assertEqual(out[1:3], ["/", "first"])
+        self.assertEqual(out[3:], [out[0], "second"])
         self.assertEqual(self.invoke("--flash", "cat /flash/log\n"), ["second"])
 
     def test_links_are_rejected_without_changing_target(self):

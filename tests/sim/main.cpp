@@ -2,11 +2,12 @@
 #include "flash.hpp"
 #endif
 #ifdef EVENINGOS_WITH_VFS
-#include "../tests/vfs.hpp"
+#include "../vfs.hpp"
 #endif
-#include "../tests/services.hpp"
+#include "../services.hpp"
 #include <eveningos/branding.hpp>
 #include <eveningos/runtime.hpp>
+#include <eveningos/osal.hpp>
 #include <eveningos/shell.hpp>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -57,8 +58,7 @@ static bool console_probe() {
 
 static int result = 1;
 static void exercise(void*) {
-    Services<0> services;
-    Runtime runtime(services);
+    Runtime runtime;
     if (runtime.boot() && console_probe() && runtime.request(SystemRequest::reboot) &&
         runtime.process()) result = validation::check_services();
 #ifdef EVENINGOS_WITH_VFS

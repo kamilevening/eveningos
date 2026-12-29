@@ -25,7 +25,7 @@ clean:
 .PHONY: coverage
 coverage:
 	cmake -S . -B build/coverage -DEVENINGOS_SIM=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_FLAGS="--coverage -O0"
+	find build/coverage -type f \( -name '*.gcno' -o -name '*.gcda' \) -delete
 	cmake --build build/coverage --clean-first --parallel 4
-	find build/coverage -name '*.gcda' -delete
 	ctest --test-dir build/coverage --output-on-failure
 	python3 tests/line_coverage.py build/coverage
