@@ -2,6 +2,15 @@
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
+## Architecture
+
+[Runtime overview](docs/architecture/architecture.svg) ·
+[Shell and service classes](docs/architecture/classes-shell.svg) ·
+[Storage classes](docs/architecture/classes-storage.svg) ·
+[Design review](docs/architecture/review.svg)
+
+![Linux and FreeRTOS runtime architecture](docs/architecture/architecture.svg)
+
 ## Upgrading from 0.5.0
 
 Use a fresh build directory or run `make clean` before building. The previous CMake cache may still limit the shell to 16 slots. The full demo uses 19 of the new default of 24. Without the filesystem the demo needs 10.

@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><title>Runtime architecture</title>
+<rect x="0" y="0" width="1500" height="1000" rx="0" fill="#F6F9FB"/>
+<rect x="0" y="0" width="1500" height="9" rx="0" fill="#006E63"/>
+<text x="54" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#006E63">EVENINGOS    /    ENGINEERING NOTES</text>
+<text x="480" y="54" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">v0.5.3-dev     •     e5420ee</text>
+<text x="1360" y="54" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="17" fill="#455F71">01 / 04</text>
+<text x="52" y="111" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#132E42">Runtime architecture</text>
+<text x="54" y="148" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="21" fill="#455F71">The Linux demo runs a synchronous shell loop. A separate FreeRTOS executable exercises portable components in one task.</text>
+<rect x="54" y="192" width="415" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="193" width="413" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="193" width="413" height="43" rx="10" fill="#E8EFF3"/>
+<rect x="55" y="224" width="413" height="12" rx="0" fill="#E8EFF3"/>
+<text x="71" y="222" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#132E42">Linux host</text>
+<text x="71" y="266" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Reads lines and prints responses.</text>
+<text x="71" y="293" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Selects modules at startup.</text>
+<rect x="551" y="192" width="395" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="552" y="193" width="393" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="552" y="193" width="393" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="552" y="224" width="393" height="12" rx="0" fill="#E7F0FD"/>
+<text x="568" y="222" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Shell</text>
+<text x="568" y="266" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Looks up a command and calls</text>
+<text x="568" y="293" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">its handler with borrowed context.</text>
+<rect x="1030" y="192" width="416" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1031" y="193" width="414" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1031" y="193" width="414" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="1031" y="224" width="414" height="12" rx="0" fill="#F1ECFB"/>
+<text x="1047" y="222" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">FreeRTOS probe</text>
+<text x="1047" y="266" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Runs scripted checks at 100 Hz.</text>
+<text x="1047" y="293" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Uses the POSIX kernel port.</text>
+<polyline points="469,254 551,254" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="551,254 536.0,247.0 536.0,261.0 551,254" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="1030,254 946,254" stroke="#455F71" stroke-width="2.3" fill="none" stroke-dasharray="7 5"/>
+<polyline points="946,254 961.0,261.0 961.0,247.0 946,254" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="750,317 750,354 261,354 261,393" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="261,393 268.0,378.0 254.0,378.0 261,393" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="750,317 750,354 750,354 750,393" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="750,393 757.0,378.0 743.0,378.0 750,393" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="750,317 750,354 1238,354 1238,393" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1238,393 1245.0,378.0 1231.0,378.0 1238,393" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="54" y="393" width="415" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="394" width="413" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="394" width="413" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="55" y="425" width="413" height="12" rx="0" fill="#E7F0FD"/>
+<text x="71" y="423" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Linux demo commands</text>
+<text x="71" y="467" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Manage sensor and telemetry.</text>
+<text x="71" y="494" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Stage or confirm a trial image.</text>
+<rect x="551" y="393" width="395" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="552" y="394" width="393" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="552" y="394" width="393" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="552" y="425" width="393" height="12" rx="0" fill="#E2F5EF"/>
+<text x="568" y="423" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">Filesystem commands</text>
+<text x="568" y="467" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Resolve paths through one Vfs.</text>
+<text x="568" y="494" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Install nine commands as a group.</text>
+<rect x="1030" y="393" width="416" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1031" y="394" width="414" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1031" y="394" width="414" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="1031" y="425" width="414" height="12" rx="0" fill="#E7F0FD"/>
+<text x="1047" y="423" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">System commands</text>
+<text x="1047" y="467" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Report version and uptime.</text>
+<text x="1047" y="494" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Return reset or quit to the caller.</text>
+<polyline points="261,518 261,577" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="261,577 268.0,562.0 254.0,562.0 261,577" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="750,518 750,577" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="750,577 757.0,562.0 743.0,562.0 750,577" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<polyline points="1238,518 1238,577" stroke="#455F71" stroke-width="2.3" fill="none"/>
+<polyline points="1238,577 1245.0,562.0 1231.0,562.0 1238,577" stroke="#455F71" stroke-width="2.3" fill="#455F71"/>
+<rect x="54" y="577" width="415" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="578" width="413" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="578" width="413" height="43" rx="10" fill="#E7F0FD"/>
+<rect x="55" y="609" width="413" height="12" rx="0" fill="#E7F0FD"/>
+<text x="71" y="607" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#235BA1">Services + Trial</text>
+<text x="71" y="651" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Dependency order and rollback.</text>
+<text x="71" y="678" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">State lives in RAM.</text>
+<rect x="551" y="577" width="395" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="552" y="578" width="393" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="552" y="578" width="393" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="552" y="609" width="393" height="12" rx="0" fill="#E2F5EF"/>
+<text x="568" y="607" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">Vfs + Volume</text>
+<text x="568" y="651" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">One working directory per Vfs.</text>
+<text x="568" y="678" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Four mounts and four file slots.</text>
+<rect x="1030" y="577" width="416" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1031" y="578" width="414" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1031" y="578" width="414" height="43" rx="10" fill="#F1ECFB"/>
+<rect x="1031" y="609" width="414" height="12" rx="0" fill="#F1ECFB"/>
+<text x="1047" y="607" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#684590">OS abstraction layer</text>
+<text x="1047" y="651" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Time and delay via Linux or</text>
+<text x="1047" y="678" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">FreeRTOS, selected at link time.</text>
+<polyline points="750,702 750,742 261,742 261,790" stroke="#006E63" stroke-width="2.3" fill="none"/>
+<polyline points="261,790 268.0,775.0 254.0,775.0 261,790" stroke="#006E63" stroke-width="2.3" fill="#006E63"/>
+<polyline points="750,702 750,742 750,742 750,790" stroke="#006E63" stroke-width="2.3" fill="none"/>
+<polyline points="750,790 757.0,775.0 743.0,775.0 750,790" stroke="#006E63" stroke-width="2.3" fill="#006E63"/>
+<polyline points="750,702 750,742 1238,742 1238,790" stroke="#006E63" stroke-width="2.3" fill="none"/>
+<polyline points="1238,790 1245.0,775.0 1231.0,775.0 1238,790" stroke="#006E63" stroke-width="2.3" fill="#006E63"/>
+<rect x="54" y="790" width="415" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="55" y="791" width="413" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="55" y="791" width="413" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="55" y="822" width="413" height="12" rx="0" fill="#E2F5EF"/>
+<text x="71" y="820" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">RamFS    /data</text>
+<text x="71" y="864" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Fixed node and payload arrays.</text>
+<text x="71" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Lost when the process exits.</text>
+<rect x="551" y="790" width="395" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="552" y="791" width="393" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="552" y="791" width="393" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="552" y="822" width="393" height="12" rx="0" fill="#E2F5EF"/>
+<text x="568" y="820" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">ProcFS    /proc</text>
+<text x="568" y="864" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Generates version and uptime.</text>
+<text x="568" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Read-only callback access.</text>
+<rect x="1030" y="790" width="416" height="125" rx="11" fill="#BCCFD9"/>
+<rect x="1031" y="791" width="414" height="123" rx="10" fill="#FFFFFF"/>
+<rect x="1031" y="791" width="414" height="43" rx="10" fill="#E2F5EF"/>
+<rect x="1031" y="822" width="414" height="12" rx="0" fill="#E2F5EF"/>
+<text x="1047" y="820" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">LittleFS    /flash</text>
+<text x="1047" y="864" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Uses a BlockDevice to persist files.</text>
+<text x="1047" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Linux mounts an image with --flash.</text>
+<rect x="54" y="938" width="1392" height="2" rx="0" fill="#C6D6DF"/>
+<text x="54" y="974" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="17" fill="#455F71">Arrows show dispatch and data flow. Mount paths belong to the Linux demo. The simulator tests storage separately and uses a memory device.</text>
+</svg>
