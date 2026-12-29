@@ -91,7 +91,7 @@ The Linux build includes the VFS by default. The minimal executable never links 
 
 ```cpp
 #include <eveningos/ram/volume.hpp>
-#include <eveningos/vfs/commands.hpp>
+#include <vfs/commands.hpp>
 
 bool install_storage(evening::Shell& shell) {
     using namespace evening::vfs;

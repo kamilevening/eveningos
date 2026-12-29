@@ -8,7 +8,7 @@ eveningos_library(eveningos_vfs "${PROJECT_SOURCE_DIR}/include" vfs.cpp file.cpp
 target_compile_definitions(eveningos_vfs PUBLIC EVENINGOS_OPEN_FILES=${EVENINGOS_OPEN_FILES})
 
 if(TARGET eveningos_shell)
-  eveningos_library(eveningos_vfs_commands include commands.cpp)
+  eveningos_library(eveningos_vfs_commands "${PROJECT_SOURCE_DIR}/modules" commands.cpp)
   target_link_libraries(eveningos_vfs_commands PUBLIC eveningos_vfs eveningos_shell)
   set_target_properties(eveningos_vfs_commands PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
