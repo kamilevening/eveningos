@@ -12,6 +12,9 @@ if(EVENINGOS_VFS)
 endif()
 add_subdirectory("../../../.." eveningos EXCLUDE_FROM_ALL)
 target_link_libraries(eveningos_freertos PRIVATE idf::freertos)
+# ESP-IDF headers use GNU extensions. Keep -Wpedantic on our port sources.
+target_include_directories(eveningos_freertos SYSTEM PRIVATE
+  "$<TARGET_PROPERTY:idf::freertos,INTERFACE_INCLUDE_DIRECTORIES>")
 target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_core eveningos_system_commands eveningos_freertos)
 if(EVENINGOS_VFS)
   target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_vfs_commands eveningos_ramfs)
