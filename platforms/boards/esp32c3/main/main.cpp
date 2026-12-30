@@ -1,106 +1,55 @@
 #include <eveningos/branding.hpp>
-#include <eveningos/runtime.hpp>
+#include <eveningos/session.hpp>
 #include <eveningos/system/commands.hpp>
-#include "driver/uart.h"
-#include "esp_system.h"
+#ifdef EVENINGOS_WITH_VFS
+#include <eveningos/vfs/commands.hpp>
+#endif
+#include "board.hpp"
 #include <cstdio>
 
 namespace {
 using namespace evening;
-constexpr auto uart = UART_NUM_0;
 
-class Board final : public RuntimeHooks {
-public:
-    bool prepare() override {
-        // ESP-IDF already configured the console pins and baud rate.
-        installed = uart_driver_install(uart, 256, 0, 0, nullptr, 0) == ESP_OK;
-        return installed;
-    }
-    bool release() override {
-        if (installed && uart_driver_delete(uart) != ESP_OK) return false;
-        installed = false;
-        return true;
-    }
-    void reboot() override { esp_restart(); }
-private:
-    bool installed = false;
-};
-
-class SerialConsole final : public Console {
+class SerialConsole final : public Terminal {
 public:
     void write(std::string_view bytes) override {
         std::fwrite(bytes.data(), 1, bytes.size(), stdout);
     }
-
-    Action read_command(Shell& shell) {
-        write(brand::prompt);
-        char line[95];
-        std::size_t used = 0;
-        bool invalid = false;
-        for (;;) {
-            char c;
-            if (uart_read_bytes(uart, &c, 1, portMAX_DELAY) != 1) {
-                write("\nUART read failed\n");
-                return Action::quit;
-            }
-            const bool skip = after_cr && c == '\n';
-            after_cr = c == '\r';
-            if (skip) continue;
-            if (c == '\r' || c == '\n') {
-                write("\n");
-                if (!invalid) return shell.execute({line, used});
-                write("Invalid line (95 printable ASCII bytes max)\n");
-                return Action::keep;
-            }
-            // Discard the entire invalid line, including any command suffix.
-            if (invalid) continue;
-            if (c == '\b' || c == 127) {
-                if (used) {
-                    --used;
-                    write("\b \b");
-                }
-            } else if (used == sizeof line || (c != '\t' && (c < 32 || c > 126))) {
-                invalid = true;
-            } else {
-                line[used++] = c;
-                write({&c, 1});
-            }
-        }
+    int read() override {
+        unsigned char c;
+        return uart_read_bytes(Board::uart, &c, 1, portMAX_DELAY) == 1 ? c : error;
     }
-private:
-    bool after_cr = false;
 };
 
-SystemRequest session() {
-    SerialConsole console;
-    Shell shell(console);
-    if (!register_system(shell)) {
-        console.write("Command registration failed\n");
-        return SystemRequest::shutdown;
-    }
-    console.write(brand::banner);
-    for (;;) {
-        switch (console.read_command(shell)) {
-        case Action::keep: break;
-        case Action::reset: return SystemRequest::reboot;
-        case Action::quit: return SystemRequest::shutdown;
-        }
-    }
+Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
+    Shell shell(port);
+    if (!register_system(shell)) return Session::setup_error;
+#ifdef EVENINGOS_WITH_VFS
+    if (vfs::install(shell, *board.fs) != Registration::ok) return Session::setup_error;
+#endif
+    port.write(brand::banner);
+    return run_session(shell, port, InputMode::raw, brand::prompt);
 }
 }
 
-// The existing ESP-IDF main task owns the runtime and UART.
+// Keep volume buffers off the ESP-IDF main task's stack.
 extern "C" void app_main() {
     using namespace evening;
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    Board board;
+    static Board board;
     Runtime runtime(&board);
     if (!runtime.boot()) {
         std::puts("EveningOS: boot failed");
         return;
     }
+    SerialConsole port;
     while (runtime.state() == SystemState::running) {
-        if (!runtime.request(session()) || !runtime.process()) {
+        // Session bindings expire before the runtime releases the mounts.
+        const auto end = session(port, board);
+        if (end == Session::setup_error) port.write("Command registration failed\n");
+        if (end == Session::input_error) port.write("UART read failed\n");
+        const auto request = end == Session::reboot ? SystemRequest::reboot : SystemRequest::shutdown;
+        if (!runtime.request(request) || !runtime.process()) {
             std::puts("EveningOS: transition failed");
             return;
         }

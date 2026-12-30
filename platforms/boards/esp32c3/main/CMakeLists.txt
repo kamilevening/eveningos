@@ -1,21 +1,19 @@
-set(root "${CMAKE_CURRENT_LIST_DIR}/../../../..")
-idf_component_register(
-    SRCS "main.cpp"
-         "${root}/core/runtime.cpp"
-         "${root}/core/lifecycle.cpp"
-         "${root}/ports/osal/freertos/time.cpp"
-         "${root}/modules/shell/shell.cpp"
-         "${root}/modules/system/commands.cpp"
-    PRIV_INCLUDE_DIRS "${root}/include"
-                      "${root}/modules/shell/include"
-                      "${root}/modules/system/include"
-    PRIV_REQUIRES freertos esp_driver_uart esp_system)
-target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
-target_compile_definitions(${COMPONENT_LIB} PRIVATE EVENINGOS_COMMAND_CAPACITY=8)
+idf_component_register(SRCS "main.cpp" PRIV_REQUIRES freertos esp_driver_uart esp_system)
 
-set(EVENINGOS_PRODUCT "EveningOS")
+# Consume the same module targets as Linux. Keep board defaults local.
 set(EVENINGOS_PLATFORM "ESP32-C3")
-set(EVENINGOS_PROMPT "evening@device:/$")
-idf_build_get_property(EVENINGOS_VERSION PROJECT_VER)
-configure_file("${root}/branding.hpp.in" generated/eveningos/branding.hpp @ONLY)
-target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+option(EVENINGOS_VFS "Mount a volatile /data volume" ON)
+set(EVENINGOS_PROCFS OFF)
+set(EVENINGOS_LITTLEFS OFF)
+set(EVENINGOS_RAMFS ON)
+set(EVENINGOS_COMMAND_CAPACITY 8)
+if(EVENINGOS_VFS)
+  set(EVENINGOS_COMMAND_CAPACITY 15)
+endif()
+add_subdirectory("../../../.." eveningos EXCLUDE_FROM_ALL)
+target_link_libraries(eveningos_freertos PRIVATE idf::freertos)
+target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_core eveningos_system_commands eveningos_freertos)
+if(EVENINGOS_VFS)
+  target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_vfs_commands eveningos_ramfs)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE EVENINGOS_WITH_VFS)
+endif()

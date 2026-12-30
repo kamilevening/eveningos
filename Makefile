@@ -33,7 +33,8 @@ coverage:
 # Run after sourcing ESP-IDF's export.sh.
 ESP32C3_DIR := platforms/boards/esp32c3
 ESP32C3_BUILD := $(CURDIR)/build/esp32c3
-ESP32C3_IDF = idf.py -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
+ESP32C3_VFS ?= ON
+ESP32C3_IDF = idf.py -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
 
 ESP32C3_RUN = python3 $(ESP32C3_DIR)/qemu.py "$(ESP32C3_BUILD)/qemu_flash.bin"
 
@@ -49,4 +50,4 @@ esp32c3-size:
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
-	python3 tests/esp32c3_boot.py $(ESP32C3_RUN)
+	python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_RUN)

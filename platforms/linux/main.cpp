@@ -1,5 +1,5 @@
 #include <eveningos/branding.hpp>
-#include <eveningos/shell.hpp>
+#include <eveningos/session.hpp>
 #include <eveningos/system/commands.hpp>
 #include "host.hpp"
 #include <cstdio>
@@ -10,7 +10,13 @@
 #include <eveningos/vfs/commands.hpp>
 #endif
 using namespace evening;
-class LinuxPort final : public Console {
+class LinuxPort final : public Terminal {
+    int read() override {
+        const int c = std::getchar();
+        if (c == EOF) return std::ferror(stdin) ? error : end;
+        return c;
+    }
+    void flush() override { std::fflush(stdout); }
 public:
     void write(std::string_view bytes) override {
         std::fwrite(bytes.data(), 1, bytes.size(), stdout);
@@ -40,8 +46,6 @@ struct Memory {
     }
 };
 
-enum class Session { closed, reboot, input_error, setup_error };
-
 static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
     Shell shell(port);
     if (!register_system(shell) ||
@@ -51,27 +55,7 @@ static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
     if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
-    for (;;) {
-        if (isatty(STDIN_FILENO)) port.write(brand::prompt);
-        std::fflush(stdout);
-        char line[96];
-        std::size_t used = 0;
-        bool invalid = false;
-        int c;
-        while ((c = std::getchar()) != EOF && c != '\n') {
-            if (used == sizeof line || (c < 32 && c != '\t' && c != '\r') || c > 126)
-                invalid = true;
-            else line[used++] = static_cast<char>(c);
-        }
-        if (used && line[used-1] == '\r') --used;
-        if (invalid || used > 95) port.write("Invalid line (95 printable ASCII bytes max)\n");
-        else {
-            auto action = shell.execute({line, used});
-            if (action == Action::quit) return Session::closed;
-            if (action == Action::reset) return Session::reboot;
-        }
-        if (c == EOF) return std::ferror(stdin) ? Session::input_error : Session::closed;
-    }
+    return run_session(shell, port, InputMode::cooked, isatty(STDIN_FILENO) ? brand::prompt : "");
 }
 
 static int failure(RuntimeResult result) {

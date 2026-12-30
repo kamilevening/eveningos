@@ -10,7 +10,7 @@ PROMPT = b"evening@device:/$ "
 BANNER = b"EveningOS | ESP32-C3 | type help"
 
 
-def check(proc):
+def check(proc, vfs):
     def expect(marker=PROMPT):
         deadline = time.monotonic() + 15
         output = bytearray()
@@ -39,13 +39,31 @@ def check(proc):
 
     if BANNER not in expect():
         raise SystemExit("Missing boot banner")
-    command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.6-dev")
+    help_text = command(b"help\r\n", b"exit - End session")
+    command(b"version\n", b"EveningOS 0.5.7-dev")
     command(b"echo abx\bcy\x7f\r", b"\nabc\n")
     command(b"echo EveningOS: stopped\r", b"\nEveningOS: stopped\n")
     command(b"exit extra\r", b"Unexpected arguments")
     command(b"exit" + b" " * 92 + b"\r", b"Invalid line")
     command(b"unknown\r", b"Unknown command")
+    if vfs:
+        if b"pwd - " not in help_text:
+            raise SystemExit("Missing VFS commands")
+        command(b"ls\r", b"\ndata/\n")
+        command(b"mkdir /data/docs\r", b"\n" + PROMPT)
+        command(b"cd /data/docs\r", b"\n" + PROMPT)
+        command(b"pwd\r", b"\n/data/docs\n")
+        command(b"write a hello world\r", b"\n" + PROMPT)
+        command(b"mv a b\r", b"\n" + PROMPT)
+        command(b"cat b\r", b"\nhello world\n")
+        command(b"cat a\r", b"vfs: not found")
+        command(b"touch temp\r", b"\n" + PROMPT)
+        command(b"rm temp\r", b"\n" + PROMPT)
+        command(b"cat temp\r", b"vfs: not found")
+    else:
+        if b"pwd - " in help_text:
+            raise SystemExit("VFS leaked into shell-only build")
+        command(b"pwd\r", b"Unknown command")
     first = command(b"uptime\r", b" ms\n")
     time.sleep(0.1)
     second = command(b"uptime\r", b" ms\n")
@@ -55,6 +73,10 @@ def check(proc):
     boot = expect()
     if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:
         raise SystemExit("Missing CPU reboot")
+    if vfs:
+        command(b"pwd\r", b"\n/\n")
+        command(b"ls\r", b"\ndata/\n")
+        command(b"cat /data/docs/b\r", b"vfs: not found")
     send(b"exit\r")
     expect(b"EveningOS: stopped")
     if proc.wait(timeout=5) != 0:
@@ -62,9 +84,9 @@ def check(proc):
 
 
 if __name__ == "__main__":
-    with subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+    with subprocess.Popen(sys.argv[2:], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         try:
-            check(proc)
+            check(proc, sys.argv[1].upper() in ("ON", "1", "YES", "TRUE"))
         finally:
             if proc.poll() is None:
                 proc.stdin.write(b"\x1d")
@@ -74,6 +96,6 @@ if __name__ == "__main__":
                 except subprocess.TimeoutExpired:
                     proc.kill()
     # The escape must work even before the firmware accepts commands.
-    subprocess.run(sys.argv[1:], input=b"\x1d", stdout=subprocess.PIPE,
+    subprocess.run(sys.argv[2:], input=b"\x1d", stdout=subprocess.PIPE,
                    check=True, timeout=6)
     print("ESP32-C3 UART, reboot and emulator exit passed")
