@@ -1,6 +1,6 @@
 #pragma once
 namespace evening::brand {
-inline constexpr char banner[] = "@EVENINGOS_PRODUCT@ | Linux host | type help\n";
-inline constexpr char version[] = "@EVENINGOS_PRODUCT@ @PROJECT_VERSION@-dev\n";
+inline constexpr char banner[] = "@EVENINGOS_PRODUCT@ | @EVENINGOS_PLATFORM@ | type help\n";
+inline constexpr char version[] = "@EVENINGOS_PRODUCT@ @EVENINGOS_VERSION@\n";
 inline constexpr char prompt[] = "@EVENINGOS_PROMPT@ ";
 }

@@ -1,57 +1,79 @@
-"""Check the boot banner and two FreeRTOS clock samples over QEMU UART."""
+"""Exercise the same UART launcher as make esp32c3-qemu."""
 import os
 import re
 import select
-import signal
 import subprocess
 import sys
 import time
 
+PROMPT = b"evening@device:/$ "
+BANNER = b"EveningOS | ESP32-C3 | type help"
 
-def check(stream):
-    deadline = time.monotonic() + 45
-    pending = b""
-    running = False
-    previous = None
-    while time.monotonic() < deadline:
-        if not select.select([stream], [], [], max(0, deadline - time.monotonic()))[0]:
-            break
-        chunk = os.read(stream.fileno(), 4096)
-        if not chunk:
-            raise SystemExit("QEMU exited before the second uptime sample")
-        sys.stdout.buffer.write(chunk)
-        sys.stdout.buffer.flush()
-        *lines, pending = (pending + chunk).split(b"\n")
-        for line in lines:
-            if b"EveningOS: boot failed" in line:
-                raise SystemExit("Runtime boot failed")
-            if b"EveningOS: ESP32-C3 running" in line:
-                if running:
-                    raise SystemExit("Unexpected reboot")
-                running = True
-            match = re.search(rb"EveningOS: uptime (\d+) ms", line)
-            if running and match:
-                current = int(match[1])
-                if not current or (previous is not None and current <= previous):
-                    raise SystemExit("Uptime did not advance")
-                if previous is not None:
-                    return
-                previous = current
-    raise SystemExit("Timed out waiting for EveningOS uptime")
+
+def check(proc):
+    def expect(marker=PROMPT):
+        deadline = time.monotonic() + 15
+        output = bytearray()
+        while marker not in output:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
+                raise SystemExit(f"Timeout waiting for {marker!r}")
+            data = os.read(proc.stdout.fileno(), 4096)
+            if not data:
+                raise SystemExit(f"Unexpected EOF waiting for {marker!r}")
+            sys.stdout.buffer.write(data)
+            sys.stdout.buffer.flush()
+            output.extend(data)
+        return bytes(output).replace(b"\r", b"")
+
+    def send(line):
+        proc.stdin.write(line)
+        proc.stdin.flush()
+
+    def command(line, result):
+        send(line)
+        response = expect()
+        if result not in response or BANNER in response:
+            raise SystemExit(f"Unexpected response to {line!r}")
+        return response
+
+    if BANNER not in expect():
+        raise SystemExit("Missing boot banner")
+    command(b"help\r\n", b"exit - End session")
+    command(b"version\n", b"EveningOS 0.5.6-dev")
+    command(b"echo abx\bcy\x7f\r", b"\nabc\n")
+    command(b"echo EveningOS: stopped\r", b"\nEveningOS: stopped\n")
+    command(b"exit extra\r", b"Unexpected arguments")
+    command(b"exit" + b" " * 92 + b"\r", b"Invalid line")
+    command(b"unknown\r", b"Unknown command")
+    first = command(b"uptime\r", b" ms\n")
+    time.sleep(0.1)
+    second = command(b"uptime\r", b" ms\n")
+    if int(re.search(rb"(\d+) ms", second)[1]) <= int(re.search(rb"(\d+) ms", first)[1]):
+        raise SystemExit("Clock stalled")
+    send(b"reboot\r")
+    boot = expect()
+    if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:
+        raise SystemExit("Missing CPU reboot")
+    send(b"exit\r")
+    expect(b"EveningOS: stopped")
+    if proc.wait(timeout=5) != 0:
+        raise SystemExit("Launcher failed")
 
 
 if __name__ == "__main__":
-    # idf.py launches QEMU as a child. Stop both after the check.
-    with subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          stdin=subprocess.DEVNULL, start_new_session=True) as proc:
+    with subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         try:
-            check(proc.stdout)
+            check(proc)
         finally:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-    print("ESP32-C3 boot and uptime passed")
+            if proc.poll() is None:
+                proc.stdin.write(b"\x1d")
+                proc.stdin.flush()
+                try:
+                    proc.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+    # The escape must work even before the firmware accepts commands.
+    subprocess.run(sys.argv[1:], input=b"\x1d", stdout=subprocess.PIPE,
+                   check=True, timeout=6)
+    print("ESP32-C3 UART, reboot and emulator exit passed")

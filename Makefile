@@ -35,14 +35,18 @@ ESP32C3_DIR := platforms/boards/esp32c3
 ESP32C3_BUILD := $(CURDIR)/build/esp32c3
 ESP32C3_IDF = idf.py -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
 
-.PHONY: esp32c3 esp32c3-qemu esp32c3-size esp32c3-flash esp32c3-test
+ESP32C3_RUN = python3 $(ESP32C3_DIR)/qemu.py "$(ESP32C3_BUILD)/qemu_flash.bin"
+
+.PHONY: esp32c3 esp32c3-image esp32c3-qemu esp32c3-size esp32c3-flash esp32c3-test
 esp32c3:
 	$(ESP32C3_IDF) build
-esp32c3-qemu:
-	$(ESP32C3_IDF) qemu monitor
+esp32c3-image: esp32c3
+	cd "$(ESP32C3_BUILD)" && python3 -m esptool --chip esp32c3 merge_bin -o qemu_flash.bin --fill-flash-size 2MB @flash_args
+esp32c3-qemu: esp32c3-image
+	$(ESP32C3_RUN)
 esp32c3-size:
 	$(ESP32C3_IDF) size
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
-esp32c3-test: esp32c3
-	python3 tests/esp32c3_boot.py $(ESP32C3_IDF) qemu
+esp32c3-test: esp32c3-image
+	python3 tests/esp32c3_boot.py $(ESP32C3_RUN)
