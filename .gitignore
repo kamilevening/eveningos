@@ -19,3 +19,7 @@ Thumbs.db
 
 # Local Linux flash image from the quick start
 /eveningos.img
+
+# ESP-IDF generated board configuration
+/platforms/boards/esp32c3/sdkconfig
+/platforms/boards/esp32c3/sdkconfig.old

@@ -29,3 +29,20 @@ coverage:
 	cmake --build build/coverage --clean-first --parallel 4
 	ctest --test-dir build/coverage --output-on-failure
 	python3 tests/line_coverage.py build/coverage
+
+# Run after sourcing ESP-IDF's export.sh.
+ESP32C3_DIR := platforms/boards/esp32c3
+ESP32C3_BUILD := $(CURDIR)/build/esp32c3
+ESP32C3_IDF = idf.py -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
+
+.PHONY: esp32c3 esp32c3-qemu esp32c3-size esp32c3-flash esp32c3-test
+esp32c3:
+	$(ESP32C3_IDF) build
+esp32c3-qemu:
+	$(ESP32C3_IDF) qemu monitor
+esp32c3-size:
+	$(ESP32C3_IDF) size
+esp32c3-flash:
+	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
+esp32c3-test: esp32c3
+	python3 tests/esp32c3_boot.py $(ESP32C3_IDF) qemu

@@ -44,7 +44,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.4-dev'), 1)
+        self.assertEqual(out.count('0.5.5-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')
