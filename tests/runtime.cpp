@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/runtime.hpp>
 #include <cstdio>
 #include <string>
@@ -12,7 +13,15 @@ static_assert(!std::is_copy_assignable_v<Lifecycle>);
 // Record clock reset, preparation, starts (A,B), stops (b,a), release and reset.
 static std::string events;
 namespace evening::osal {
+#ifdef EVENINGOS_COMMON
+// Deterministic test clock. Real delays are checked by the scheduler and UART tests.
+std::uint64_t elapsed;
+void reset_epoch() { events += 'T'; elapsed = 0; }
+void sleep_ms(std::uint32_t ms) { elapsed += ms; }
+std::uint64_t uptime_ms() { return elapsed; }
+#else
 void reset_epoch() { events += 'T'; }
+#endif
 }
 
 struct Node final : Service {
@@ -124,7 +133,8 @@ static bool request_only() {
     return owner.process() && client.state() == SystemState::stopped;
 }
 
-int main() {
+TEST_ENTRY(runtime)() {
+    events.clear();
     if (!request_only()) return 15;
     events.clear();
     const auto result = exercise();

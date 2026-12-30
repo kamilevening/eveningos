@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/vfs/vfs.hpp>
 #include <cstdio>
 #include <string>
@@ -66,7 +67,7 @@ bool visibility(Volume& disk) {
 }
 }
 
-int main(int argc, char** argv) {
+TEST_ENTRY(ownership)(int argc, TestArg* argv) {
     if (argc != 3) return 2;
     const View scenario = argv[2];
     if (scenario != "ownership" && scenario != "visibility") return 2;

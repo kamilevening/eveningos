@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/runtime.hpp>
 #include <eveningos/osal.hpp>
 #ifdef EVENINGOS_FREERTOS
@@ -9,6 +10,7 @@
 #include <optional>
 #endif
 
+namespace {
 using namespace evening;
 #ifdef EVENINGOS_RAMFS
 struct Storage final : RuntimeHooks {
@@ -81,6 +83,8 @@ static int exercise() {
     return runtime.state() == SystemState::stopped && worker.stops == 3 ? 0 : 10;
 }
 
+}
+
 #ifdef EVENINGOS_FREERTOS
 static int result = 1;
 static void task(void*) {
@@ -95,5 +99,5 @@ int main() {
     return result;
 }
 #else
-int main() { return exercise(); }
+TEST_ENTRY(headless)() { return exercise(); }
 #endif

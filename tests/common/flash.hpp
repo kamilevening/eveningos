@@ -5,7 +5,7 @@
 namespace validation {
 inline int check_flash() {
     using namespace evening::vfs;
-    static MemoryFlash device;
+    MemoryFlash device;
     {
         LittleVolume volume;
         Vfs fs;

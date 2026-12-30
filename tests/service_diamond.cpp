@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/services/registry.hpp>
 #include <string>
 
@@ -37,4 +38,4 @@ bool diamond() {
 
 }
 
-int main() { return !diamond(); }
+TEST_ENTRY(service_diamond)() { return !diamond(); }

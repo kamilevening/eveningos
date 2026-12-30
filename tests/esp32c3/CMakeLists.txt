@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.21)
+set(IDF_TARGET esp32c3)
+set(COMPONENTS main)
+set(PROJECT_VER "test")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(eveningos_tests)

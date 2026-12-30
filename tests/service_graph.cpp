@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/services/registry.hpp>
 #include <algorithm>
 #include <array>
@@ -68,7 +69,7 @@ bool registration() {
 }
 }
 
-int main() {
+TEST_ENTRY(service_graph)() {
     if (!registration()) return 1;
     std::array<unsigned,4> order{0,1,2,3};
     do {
@@ -78,4 +79,5 @@ int main() {
             return 2;
         }
     } while (std::next_permutation(order.begin(), order.end()));
+    return 0;
 }

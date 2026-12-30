@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/vfs/vfs.hpp>
 #include <limits>
 
@@ -33,7 +34,7 @@ struct Faulty final : Legacy {
 };
 }
 
-int main() {
+TEST_ENTRY(backend_contract)() {
     Legacy legacy;
     Limited limited;
     Faulty faulty;
@@ -64,4 +65,5 @@ int main() {
         message(Error::unsupported) != "unsupported operation" ||
         message(Error::handles) != "open file limit" ||
         message(static_cast<Error>(999)) != "unknown error") return 7;
+    return 0;
 }

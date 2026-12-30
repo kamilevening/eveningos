@@ -51,3 +51,18 @@ esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
 	python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_RUN)
+
+# The self-test image has its own SDK configuration, build tree and flash.
+ESP32C3_TEST_BUILD := $(CURDIR)/build/esp32c3-tests
+.PHONY: esp32c3-common test-all
+esp32c3-common:
+	idf.py -C tests/esp32c3 -B "$(ESP32C3_TEST_BUILD)" build
+	cd "$(ESP32C3_TEST_BUILD)" && python3 -m esptool --chip esp32c3 merge_bin -o qemu_flash.bin --fill-flash-size 2MB @flash_args
+	python3 tests/esp32c3_common.py $(ESP32C3_DIR)/qemu.py "$(ESP32C3_TEST_BUILD)/qemu_flash.bin"
+
+test-all:
+	$(MAKE) test
+	$(MAKE) sim
+	$(MAKE) esp32c3-common
+	$(MAKE) esp32c3-test ESP32C3_VFS=OFF
+	$(MAKE) esp32c3-test ESP32C3_VFS=ON

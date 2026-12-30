@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/session.hpp>
 #include <string>
 
@@ -16,7 +17,7 @@ struct Port final : Terminal {
     void write(std::string_view bytes) override { output += bytes; }
 };
 
-int main() {
+TEST_ENTRY(session)() {
     Port port;
     Shell shell(port);
     if (shell.add({"stop", "end", [](Console&, std::string_view, void*) {

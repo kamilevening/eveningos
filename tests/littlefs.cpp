@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include "file_model.hpp"
 #include "memory_flash.hpp"
 #include <eveningos/littlefs/volume.hpp>
@@ -186,7 +187,7 @@ bool paths() {
 }
 }
 
-int main(int argc, char** argv) {
+TEST_ENTRY(littlefs)(int argc, TestArg* argv) {
     if (argc != 2) return 2;
     const View test = argv[1];
     if (test == "failures") return !failures();

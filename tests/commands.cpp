@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include <eveningos/services/commands.hpp>
 #include <eveningos/system/commands.hpp>
 #include <cstdio>
@@ -8,8 +9,12 @@
 #include <string>
 
 namespace evening::osal {
+#ifdef EVENINGOS_COMMON
+extern std::uint64_t elapsed;
+#else
 void reset_epoch() {}
 std::uint64_t uptime_ms() { return UINT64_MAX; }
+#endif
 }
 
 using namespace evening;
@@ -132,7 +137,7 @@ static bool session_exit() {
            worker.online && runtime.shutdown() && !worker.online;
 }
 
-int main() {
+TEST_ENTRY(commands)() {
 #ifdef EVENINGOS_WITH_VFS
     if (!vfs_registration()) return 21;
 #endif
@@ -174,6 +179,9 @@ int main() {
     Shell second(out);
     if (!register_system(second)) return 9;
     out.text.clear();
+#ifdef EVENINGOS_COMMON
+    osal::elapsed = UINT64_MAX;
+#endif
     second.execute("uptime");
     if (out.text != "18446744073709551615 ms\n") return 10;
     if (second.execute("exit now") != Action::keep ||

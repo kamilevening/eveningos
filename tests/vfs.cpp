@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include "file_model.hpp"
 #include <cstdio>
 #include "vfs.hpp"
@@ -28,7 +29,7 @@ int check_failures() {
 }
 }
 
-int main(int argc, char** argv) {
+TEST_ENTRY(vfs)(int argc, TestArg* argv) {
     if (argc == 2 && vfs::View(argv[1]) == "model") {
         vfs::RamVolume<1, 16384> ram;
         vfs::Vfs fs;

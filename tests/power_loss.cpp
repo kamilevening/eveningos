@@ -1,3 +1,4 @@
+#include "common/entry.hpp"
 #include "memory_flash.hpp"
 #include <eveningos/littlefs/volume.hpp>
 #include <cstdio>
@@ -61,7 +62,7 @@ struct Cuts : MemoryFlash {
 };
 }
 
-int main() {
+TEST_ENTRY(power_loss)() {
     Cuts flash;
     LittleVolume volume;
     Vfs fs;

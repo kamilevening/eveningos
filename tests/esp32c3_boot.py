@@ -30,10 +30,14 @@ def check(proc, vfs):
         proc.stdin.write(line)
         proc.stdin.flush()
 
-    def command(line, result):
+    def command(line, result=None):
         send(line)
         response = expect()
-        if result not in response or BANNER in response:
+        # Silent commands should only produce the UART echo and next prompt.
+        if result is None:
+            if response != line.rstrip(b"\r\n") + b"\n" + PROMPT:
+                raise SystemExit(f"Unexpected output for {line!r}: {response!r}")
+        elif result not in response or BANNER in response:
             raise SystemExit(f"Unexpected response to {line!r}")
         return response
 
@@ -43,6 +47,12 @@ def check(proc, vfs):
     command(b"version\n", b"EveningOS 0.5.7-dev")
     command(b"echo abx\bcy\x7f\r", b"\nabc\n")
     command(b"echo EveningOS: stopped\r", b"\nEveningOS: stopped\n")
+    command(b"echo " + b"x"*90 + b"\r", b"\n" + b"x"*90 + b"\n")
+    command(b" " * 96 + b"reboot\r", b"Invalid line")
+    command(b"exit\x00\r", b"Invalid line")
+    command(b"reboot\xff\r", b"Invalid line")
+    command(b"\b\x7fecho recovered\r", b"\nrecovered\n")
+    command(b"reboot now\r", b"Unexpected arguments")
     command(b"exit extra\r", b"Unexpected arguments")
     command(b"exit" + b" " * 92 + b"\r", b"Invalid line")
     command(b"unknown\r", b"Unknown command")
@@ -50,15 +60,27 @@ def check(proc, vfs):
         if b"pwd - " not in help_text:
             raise SystemExit("Missing VFS commands")
         command(b"ls\r", b"\ndata/\n")
-        command(b"mkdir /data/docs\r", b"\n" + PROMPT)
-        command(b"cd /data/docs\r", b"\n" + PROMPT)
+        command(b"mkdir /data/docs\r")
+        command(b"cd /data/docs\r")
         command(b"pwd\r", b"\n/data/docs\n")
-        command(b"write a hello world\r", b"\n" + PROMPT)
-        command(b"mv a b\r", b"\n" + PROMPT)
+        command(b"write a hello world\r")
+        command(b"mv a b\r")
+        command(b"cat b\r", b"\nhello world\n")
+        command(b"touch b\r")
+        command(b"cat ../docs/./b\r", b"\nhello world\n")
+        command(b"cd b\r", b"vfs: not a directory")
+        command(b"pwd\r", b"\n/data/docs\n")
+        command(b"mkdir child\r")
+        command(b"mkdir child\r", b"vfs: already exists")
+        command(b"cat child\r", b"vfs: is a directory")
+        command(b"write child/c keep\r")
+        command(b"rm child\r", b"vfs: directory not empty")
+        command(b"mv b child/c\r", b"vfs: already exists")
+        command(b"cat child/c\r", b"\nkeep\n")
         command(b"cat b\r", b"\nhello world\n")
         command(b"cat a\r", b"vfs: not found")
-        command(b"touch temp\r", b"\n" + PROMPT)
-        command(b"rm temp\r", b"\n" + PROMPT)
+        command(b"touch temp\r")
+        command(b"rm temp\r")
         command(b"cat temp\r", b"vfs: not found")
     else:
         if b"pwd - " in help_text:
