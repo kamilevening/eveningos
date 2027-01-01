@@ -55,6 +55,19 @@ def check(proc, vfs, flash, restart):
         send(b"exit\r")
         expect(b"EveningOS: stopped")
         return
+    up, down = b"\x1b[A", b"\x1b[B"
+    depth = int(os.environ.get("HISTORY", "5"))
+    command(b"echo recall\r", b"\nrecall\n")
+    if depth:
+        command(up + b"!\r", b"\nrecall!\n")
+        command(b"echo ac\x1b[D" + up + down + b"b\r", b"\nabc\n")
+        if depth == 5:
+            for n in range(6):
+                value = str(n).encode()
+                command(b"echo " + value + b"\r", b"\n" + value + b"\n")
+            command(up * 6 + b"\r", b"\n1\n")
+    else:
+        command(up + b"echo disabled\r", b"\ndisabled\n")
     help_text = command(b"help\r\n", b"exit - End session")
     command(b"version\n", b"EveningOS 0.5.9-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
@@ -116,6 +129,8 @@ def check(proc, vfs, flash, restart):
     boot = expect()
     if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:
         raise SystemExit("Missing CPU reboot")
+    # A stale history would recall the reboot command here.
+    command(up + b"echo fresh\r", b"\nfresh\n")
     if vfs:
         command(b"pwd\r", b"\n/\n")
         command(b"ls\r", b"\ndata/\nflash/\n" if flash else b"\ndata/\n" + PROMPT)

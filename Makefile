@@ -1,9 +1,10 @@
 .PHONY: all run test sim clean consumer
 PRODUCT ?= EveningOS
+HISTORY ?= 5
 PROMPT ?= evening@device:/$
 export EVENINGOS_MAKE_PRODUCT := $(value PRODUCT)
 export EVENINGOS_MAKE_PROMPT := $(value PROMPT)
-BRAND = -DEVENINGOS_PRODUCT="$$EVENINGOS_MAKE_PRODUCT" -DEVENINGOS_PROMPT="$$EVENINGOS_MAKE_PROMPT"
+BRAND = -DEVENINGOS_HISTORY_SIZE=$(HISTORY) -DEVENINGOS_PRODUCT="$$EVENINGOS_MAKE_PRODUCT" -DEVENINGOS_PROMPT="$$EVENINGOS_MAKE_PROMPT"
 all:
 	cmake --preset linux $(BRAND)
 	cmake --build --preset linux --parallel 4
@@ -44,7 +45,7 @@ ESP32C3_SAVE := "$(ESP32C3_STATE)"
 else
 ESP32C3_BUILD := $(CURDIR)/build/esp32c3-volatile
 endif
-ESP32C3_IDF = idf.py -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
+ESP32C3_IDF = idf.py -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
 
 ESP32C3_RUN = python3 $(ESP32C3_DIR)/qemu.py "$(ESP32C3_BUILD)/qemu_flash.bin"
 
@@ -60,13 +61,13 @@ esp32c3-size:
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
-	python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
+	HISTORY=$(HISTORY) python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
 
 # The self-test image has its own SDK configuration, build tree and flash.
 ESP32C3_TEST_BUILD := $(CURDIR)/build/esp32c3-tests
 .PHONY: esp32c3-common test-all
 esp32c3-common:
-	idf.py -C tests/esp32c3 -B "$(ESP32C3_TEST_BUILD)" build
+	idf.py -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -C tests/esp32c3 -B "$(ESP32C3_TEST_BUILD)" build
 	cd "$(ESP32C3_TEST_BUILD)" && python3 -m esptool --chip esp32c3 merge_bin -o qemu_flash.bin --fill-flash-size 2MB @flash_args
 	python3 tests/esp32c3_common.py $(ESP32C3_DIR)/qemu.py "$(ESP32C3_TEST_BUILD)/qemu_flash.bin"
 

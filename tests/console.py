@@ -55,9 +55,14 @@ class Console(unittest.TestCase):
                     return data
                 prompt()
                 self.assertFalse(termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO))
+                if int(os.environ.get("HISTORY", "5")):
+                    os.write(master, b"echo last\r\x1b[A!\recho ac\x1b[D\x1b[A\x1b[Bb\rreboot\r")
+                    response = prompt()
+                    self.assertIn(b"\nlast!\r\n", response)
+                    self.assertIn(b"\nabc\r\n", response)
                 os.write(master, b"echo ac\x1b[Db\x1b[C!\rreboot\r")
                 self.assertIn(b"\nabc!\r\n", prompt())
-                os.write(master, b"exit\x03echo alive\rexit\r")
+                os.write(master, b"\x1b[Aexit\x03echo alive\rexit\r")
                 self.assertEqual(proc.wait(timeout=4), 0)
                 self.assertIn(b"\nalive\r\n", os.read(master, 4096))
             finally:

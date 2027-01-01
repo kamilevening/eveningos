@@ -3,7 +3,7 @@
 
 namespace evening {
 namespace {
-constexpr std::size_t limit = 95;
+constexpr auto limit = HistoryBuffer::limit;
 constexpr auto invalid_line = "Invalid line (95 printable ASCII bytes max)\n";
 
 Session dispatch(Shell& shell, std::string_view line) {
@@ -34,7 +34,27 @@ Session cooked(Shell& shell, Terminal& port) {
     return c == Terminal::end ? Session::closed : Session::next;
 }
 
-Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt) {
+// The next free slot doubles as a draft until Enter commits the line.
+struct History {
+    HistoryBuffer& buffer;
+    std::size_t next = 0, count = 0;
+
+    void save(const char* line, std::size_t used) {
+        auto& entry = buffer.entries[next];
+        std::memcpy(entry.data, line, used);
+        entry.size = static_cast<std::uint8_t>(used);
+    }
+
+    void remember(std::string_view line) {
+        if (line.find_first_not_of(" ") == line.npos) return;
+        save(line.data(), line.size());
+        next = (next + 1) % (HistoryBuffer::capacity + 1);
+        if (count != HistoryBuffer::capacity) ++count;
+    }
+};
+
+Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt, History& history) {
+    std::size_t age = 0, draft_cursor = 0;
     char line[limit];
     std::size_t used = 0, cursor = 0;
     bool invalid = false;
@@ -49,7 +69,10 @@ Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt) {
         if (key.code == Key::eof) return Session::closed;
         if (key.code == Key::enter) {
             port.write("\n");
-            if (!invalid) return dispatch(shell, {line, used});
+            if (!invalid) {
+                if constexpr (HistoryBuffer::capacity) history.remember({line, used});
+                return dispatch(shell, {line, used});
+            }
             port.write(invalid_line);
             return Session::next;
         }
@@ -85,11 +108,33 @@ Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt) {
             --used;
             std::memmove(line + cursor, line + cursor + 1, used - cursor);
             break;
-        case Key::up: case Key::down: case Key::escape: continue;
+        case Key::up:
+        case Key::down: {
+            if constexpr (!HistoryBuffer::capacity) continue;
+            if (key.code == Key::up) {
+                if (age == history.count) continue;
+                if (!age) {
+                    history.save(line, used);
+                    draft_cursor = cursor;
+                }
+                ++age;
+            } else {
+                if (!age) continue;
+                --age;
+            }
+            constexpr auto slots = HistoryBuffer::capacity + 1;
+            const auto& entry = history.buffer.entries[(history.next + slots - age) % slots];
+            used = entry.size;
+            std::memcpy(line, entry.data, used);
+            cursor = age ? used : draft_cursor;
+            break;
+        }
+        case Key::escape: continue;
         default: invalid = true; continue;
         }
 
-        if (cursor == used && previous == length && used <= start + width &&
+        const bool recalled = key.code == Key::up || key.code == Key::down;
+        if (!recalled && cursor == used && previous == length && used <= start + width &&
             cursor >= start && used != length) {
             if (used > length) port.write({line + previous, 1});
             else port.write("\b \b");
@@ -97,6 +142,7 @@ Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt) {
         }
         // Redraw just the visible text, keeping the prompt untouched.
         for (auto pos = previous; pos > start; --pos) port.write("\b");
+        if (recalled) start = 0;
         if (cursor < start) start = cursor;
         if (cursor > start + width) start = cursor - width;
         ansi::erase_to_end(port);
@@ -108,11 +154,18 @@ Session raw(Shell& shell, Terminal& port, KeyReader& keys, std::size_t prompt) {
 }
 
 Session run_session(Shell& shell, Terminal& port, InputMode mode, std::string_view prompt) {
+    HistoryBuffer buffer;
+    return run_session(shell, port, mode, prompt, buffer);
+}
+
+Session run_session(Shell& shell, Terminal& port, InputMode mode, std::string_view prompt,
+                    HistoryBuffer& buffer) {
     KeyReader keys(port);
+    History history{buffer};
     for (;;) {
         if (!prompt.empty()) port.write(prompt);
         port.flush();
-        const auto result = mode == InputMode::raw ? raw(shell, port, keys, prompt.size())
+        const auto result = mode == InputMode::raw ? raw(shell, port, keys, prompt.size(), history)
                                                    : cooked(shell, port);
         if (result != Session::next) return result;
     }

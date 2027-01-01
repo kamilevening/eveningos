@@ -34,7 +34,8 @@ Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
     if (vfs::install(shell, *board.fs) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
-    return run_session(shell, port, InputMode::raw, brand::prompt);
+    static HistoryBuffer history; // Keep configurable storage off the FreeRTOS stack.
+    return run_session(shell, port, InputMode::raw, brand::prompt, history);
 }
 }
 
