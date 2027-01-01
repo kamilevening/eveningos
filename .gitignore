@@ -24,3 +24,4 @@ Thumbs.db
 /platforms/boards/esp32c3/sdkconfig
 /platforms/boards/esp32c3/sdkconfig.old
 /tests/esp32c3/sdkconfig*
+/.eveningos/

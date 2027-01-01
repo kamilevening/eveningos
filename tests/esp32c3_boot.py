@@ -1,5 +1,8 @@
 """Exercise the same UART launcher as make esp32c3-qemu."""
+import fcntl
 import os
+from pathlib import Path
+import tempfile
 import re
 import select
 import subprocess
@@ -10,7 +13,7 @@ PROMPT = b"evening@device:/$ "
 BANNER = b"EveningOS | ESP32-C3 | type help"
 
 
-def check(proc, vfs):
+def check(proc, vfs, flash, restart):
     def expect(marker=PROMPT):
         deadline = time.monotonic() + 15
         output = bytearray()
@@ -43,8 +46,17 @@ def check(proc, vfs):
 
     if BANNER not in expect():
         raise SystemExit("Missing boot banner")
+    if restart:
+        command(b"cat /flash/log/after\r", b"\nsurvived reboot\n")
+        command(b"cat /flash/log/before\r", b"vfs: not found")
+        command(b"cat /data/temporary\r", b"vfs: not found")
+        command(b"rm /flash/log/after\r")
+        command(b"rm /flash/log\r")
+        send(b"exit\r")
+        expect(b"EveningOS: stopped")
+        return
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.7-dev")
+    command(b"version\n", b"EveningOS 0.5.8-dev")
     command(b"echo abx\bcy\x7f\r", b"\nabc\n")
     command(b"echo EveningOS: stopped\r", b"\nEveningOS: stopped\n")
     command(b"echo " + b"x"*90 + b"\r", b"\n" + b"x"*90 + b"\n")
@@ -59,7 +71,7 @@ def check(proc, vfs):
     if vfs:
         if b"pwd - " not in help_text:
             raise SystemExit("Missing VFS commands")
-        command(b"ls\r", b"\ndata/\n")
+        command(b"ls\r", b"\ndata/\nflash/\n" if flash else b"\ndata/\n" + PROMPT)
         command(b"mkdir /data/docs\r")
         command(b"cd /data/docs\r")
         command(b"pwd\r", b"\n/data/docs\n")
@@ -86,6 +98,12 @@ def check(proc, vfs):
         if b"pwd - " in help_text:
             raise SystemExit("VFS leaked into shell-only build")
         command(b"pwd\r", b"Unknown command")
+    if flash:
+        command(b"mkdir /flash/log\r")
+        command(b"write /flash/log/before initial\r")
+        command(b"write /flash/log/before survived reboot\r")
+        command(b"mv /flash/log/before /data/other\r", b"vfs: cross-volume move")
+        command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
     first = command(b"uptime\r", b" ms\n")
     time.sleep(0.1)
     second = command(b"uptime\r", b" ms\n")
@@ -97,18 +115,22 @@ def check(proc, vfs):
         raise SystemExit("Missing CPU reboot")
     if vfs:
         command(b"pwd\r", b"\n/\n")
-        command(b"ls\r", b"\ndata/\n")
+        command(b"ls\r", b"\ndata/\nflash/\n" if flash else b"\ndata/\n" + PROMPT)
         command(b"cat /data/docs/b\r", b"vfs: not found")
+    if flash:
+        command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
+        command(b"mv /flash/log/before /flash/log/after\r")
+        command(b"write /data/temporary volatile\r")
     send(b"exit\r")
     expect(b"EveningOS: stopped")
-    if proc.wait(timeout=5) != 0:
-        raise SystemExit("Launcher failed")
 
 
-if __name__ == "__main__":
-    with subprocess.Popen(sys.argv[2:], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+def launch(args, vfs, flash, restart=False):
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         try:
-            check(proc, sys.argv[1].upper() in ("ON", "1", "YES", "TRUE"))
+            check(proc, vfs, flash, restart)
+            if proc.wait(timeout=5) != 0:
+                raise SystemExit("Launcher failed")
         finally:
             if proc.poll() is None:
                 proc.stdin.write(b"\x1d")
@@ -117,7 +139,46 @@ if __name__ == "__main__":
                     proc.wait(timeout=4)
                 except subprocess.TimeoutExpired:
                     proc.kill()
-    # The escape must work even before the firmware accepts commands.
-    subprocess.run(sys.argv[2:], input=b"\x1d", stdout=subprocess.PIPE,
-                   check=True, timeout=6)
+
+
+if __name__ == "__main__":
+    vfs = sys.argv[1] == "ON"
+    flash = vfs and sys.argv[2] == "ON"
+    args = sys.argv[3:]
+    with tempfile.TemporaryDirectory() as directory:
+        if flash:
+            template = Path(args[-1]).read_bytes()
+            state = Path(directory) / "test.bin"
+            args.append(str(state))
+        launch(args, vfs, flash)
+        if flash:
+            # A second launcher must not replace an active guest's flash.
+            saved = state.read_bytes()
+            with open(str(state) + ".lock", "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                busy = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+                if not busy.returncode or b"already in use" not in busy.stderr or state.read_bytes() != saved:
+                    raise SystemExit("Concurrent flash access was not rejected")
+            # A firmware rebuild must refresh the app while retaining LittleFS.
+            stale = bytearray(saved)
+            stale[0x10000] = 0
+            state.write_bytes(stale)
+            launch(args, vfs, flash, restart=True)
+            if state.read_bytes()[0x10000] != template[0x10000]:
+                raise SystemExit("QEMU did not refresh the application")
+            state.write_bytes(b"truncated")
+            invalid = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+            if not invalid.returncode or state.read_bytes() != b"truncated":
+                raise SystemExit("Truncated flash image was overwritten")
+            # With both superblocks blank, a single non-erased byte at the
+            # very end must still prevent automatic formatting.
+            damaged = template[:-1] + b"\x00"
+            state.write_bytes(damaged)
+            result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+            if (not result.returncode or b"cannot mount /flash" not in result.stdout
+                    or state.read_bytes() != damaged):
+                raise SystemExit("Nonblank partition was not protected")
+            print("LittleFS reboot, cold restart and corruption protection passed")
+            state.unlink()
+        subprocess.run(args, input=b"\x1d", stdout=subprocess.PIPE, check=True, timeout=6)
     print("ESP32-C3 UART, reboot and emulator exit passed")

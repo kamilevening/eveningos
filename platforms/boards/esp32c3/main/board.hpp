@@ -7,11 +7,21 @@
 #include <optional>
 #endif
 
+#ifdef EVENINGOS_FLASH
+#include "partition.hpp"
+#include <eveningos/littlefs/volume.hpp>
+#include <cstdio>
+#endif
+
 namespace evening {
 struct Board final : RuntimeHooks {
     static constexpr auto uart = UART_NUM_0;
 #ifdef EVENINGOS_WITH_VFS
     vfs::RamVolume<> data;
+#ifdef EVENINGOS_FLASH
+    storage::Partition partition;
+    std::optional<vfs::LittleVolume> disk;
+#endif
     std::optional<vfs::Vfs> fs;
 #endif
 
@@ -21,6 +31,12 @@ struct Board final : RuntimeHooks {
         installed = true;
 #ifdef EVENINGOS_WITH_VFS
         if (fs.emplace().mount("data", data) != vfs::Error::ok) return false;
+#ifdef EVENINGOS_FLASH
+        if (!mount_flash()) {
+            std::puts("EveningOS: cannot mount /flash");
+            return false;
+        }
+#endif
 #endif
         return true;
     }
@@ -29,6 +45,9 @@ struct Board final : RuntimeHooks {
 #ifdef EVENINGOS_WITH_VFS
         if (fs && fs->has_open_files()) return false;
         fs.reset();
+#ifdef EVENINGOS_FLASH
+        disk.reset();
+#endif
 #endif
         if (installed && uart_driver_delete(uart) != ESP_OK) return false;
         installed = false;
@@ -39,5 +58,17 @@ struct Board final : RuntimeHooks {
 
 private:
     bool installed = false;
+#ifdef EVENINGOS_FLASH
+    bool mount_flash() {
+        if (!partition.attach()) return false;
+        auto& volume = disk.emplace();
+        // A failed mount alone is never permission to destroy existing data.
+        if (volume.mount(partition) != vfs::Error::ok) {
+            if (!partition.erased() || volume.format(partition) != vfs::Error::ok ||
+                volume.mount(partition) != vfs::Error::ok) return false;
+        }
+        return fs->mount("flash", volume) == vfs::Error::ok;
+    }
+#endif
 };
 }

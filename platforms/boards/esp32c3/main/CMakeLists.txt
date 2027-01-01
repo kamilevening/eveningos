@@ -1,10 +1,9 @@
-idf_component_register(SRCS "main.cpp" PRIV_REQUIRES freertos esp_driver_uart esp_system)
+idf_component_register(SRCS "main.cpp" PRIV_REQUIRES freertos esp_driver_uart esp_system esp_partition)
 
 # Consume the same module targets as Linux. Keep board defaults local.
 set(EVENINGOS_PLATFORM "ESP32-C3")
-option(EVENINGOS_VFS "Mount a volatile /data volume" ON)
 set(EVENINGOS_PROCFS OFF)
-set(EVENINGOS_LITTLEFS OFF)
+set(EVENINGOS_LITTLEFS ${EVENINGOS_FLASH})
 set(EVENINGOS_RAMFS ON)
 set(EVENINGOS_COMMAND_CAPACITY 8)
 if(EVENINGOS_VFS)
@@ -19,4 +18,8 @@ target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_core eveningos_system_c
 if(EVENINGOS_VFS)
   target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_vfs_commands eveningos_ramfs)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE EVENINGOS_WITH_VFS)
+endif()
+if(EVENINGOS_VFS AND EVENINGOS_FLASH)
+  target_link_libraries(${COMPONENT_LIB} PRIVATE eveningos_littlefs)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE EVENINGOS_FLASH)
 endif()

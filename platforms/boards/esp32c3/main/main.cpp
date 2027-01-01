@@ -39,7 +39,7 @@ extern "C" void app_main() {
     static Board board;
     Runtime runtime(&board);
     if (!runtime.boot()) {
-        std::puts("EveningOS: boot failed");
+        std::puts("\036EveningOS: boot failed");
         return;
     }
     SerialConsole port;
@@ -50,7 +50,7 @@ extern "C" void app_main() {
         if (end == Session::input_error) port.write("UART read failed\n");
         const auto request = end == Session::reboot ? SystemRequest::reboot : SystemRequest::shutdown;
         if (!runtime.request(request) || !runtime.process()) {
-            std::puts("EveningOS: transition failed");
+            std::puts("\036EveningOS: transition failed");
             return;
         }
     }

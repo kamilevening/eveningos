@@ -32,9 +32,19 @@ coverage:
 
 # Run after sourcing ESP-IDF's export.sh.
 ESP32C3_DIR := platforms/boards/esp32c3
-ESP32C3_BUILD := $(CURDIR)/build/esp32c3
 ESP32C3_VFS ?= ON
-ESP32C3_IDF = idf.py -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
+ESP32C3_FLASH ?= $(ESP32C3_VFS)
+ifneq ($(filter-out ON OFF,$(ESP32C3_VFS) $(ESP32C3_FLASH)),)
+$(error ESP32C3_VFS and ESP32C3_FLASH accept ON or OFF)
+endif
+ESP32C3_STATE ?= $(CURDIR)/.eveningos/esp32c3.bin
+ESP32C3_BUILD := $(CURDIR)/build/esp32c3
+ifeq ($(ESP32C3_VFS)-$(ESP32C3_FLASH),ON-ON)
+ESP32C3_SAVE := "$(ESP32C3_STATE)"
+else
+ESP32C3_BUILD := $(CURDIR)/build/esp32c3-volatile
+endif
+ESP32C3_IDF = idf.py -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
 
 ESP32C3_RUN = python3 $(ESP32C3_DIR)/qemu.py "$(ESP32C3_BUILD)/qemu_flash.bin"
 
@@ -44,13 +54,13 @@ esp32c3:
 esp32c3-image: esp32c3
 	cd "$(ESP32C3_BUILD)" && python3 -m esptool --chip esp32c3 merge_bin -o qemu_flash.bin --fill-flash-size 2MB @flash_args
 esp32c3-qemu: esp32c3-image
-	$(ESP32C3_RUN)
+	$(ESP32C3_RUN) $(ESP32C3_SAVE)
 esp32c3-size:
 	$(ESP32C3_IDF) size
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
-	python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_RUN)
+	python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
 
 # The self-test image has its own SDK configuration, build tree and flash.
 ESP32C3_TEST_BUILD := $(CURDIR)/build/esp32c3-tests
@@ -64,5 +74,6 @@ test-all:
 	$(MAKE) test
 	$(MAKE) sim
 	$(MAKE) esp32c3-common
-	$(MAKE) esp32c3-test ESP32C3_VFS=OFF
-	$(MAKE) esp32c3-test ESP32C3_VFS=ON
+	$(MAKE) esp32c3-test ESP32C3_VFS=OFF ESP32C3_FLASH=OFF
+	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=OFF
+	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=ON
