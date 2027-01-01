@@ -8,7 +8,8 @@ using namespace evening;
 struct Port final : Terminal {
     std::string_view input;
     std::string output;
-    ScreenSize size() const override { return {32, 5}; }
+    ScreenSize dimensions{32, 5};
+    ScreenSize size() const override { return dimensions; }
     int read() override {
         if (input.empty()) return end;
         const auto c = static_cast<unsigned char>(input.front());
@@ -90,7 +91,15 @@ TEST_ENTRY(vi)() {
     if (!run("ix", "\033[?1049l") || !saved("three?\naZb")) return 17;
     if (fs.write(path, "a\nb\nc\nd\n") != Error::ok ||
         !run("Gddx:wq\r", "NORMAL") || !saved("a\nb\n\n")) return 22;
-    if (fs.write(path, "three?\naZb") != Error::ok) return 23;
+    port.dimensions = {};
+    if (fs.write(path, "Hello") != Error::ok || !run(":q\r", "Hello")) return 24;
+    if (port.output.find("\033[10;1H\033[2K:q\033[?25h\033[2J\033[H") == std::string::npos ||
+        port.output.find("\033[11;1H") != std::string::npos) return 25;
+    if (!run("", "Hello\033[2;1H") || port.output.find(":q") != std::string::npos ||
+        !saved("Hello")) return 26;
+    // A literal command typed in insert mode is legitimate file content.
+    if (!run("$a:q\033:wq\r", "INSERT") || !saved("Hello:q")) return 27;
+    if (fs.write(path, "three?\naZb") != Error::ok) return 28;
     auto reader = fs.open(path);
     if (!reader || fs.replace(path, "lost") != Error::busy) return 18;
     if (!run("ix\033:wq\r:q!\r", "path in use") || !saved("three?\naZb")) return 19;

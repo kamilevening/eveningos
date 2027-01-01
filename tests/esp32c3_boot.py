@@ -133,7 +133,9 @@ def check(proc, vfs, flash, restart):
         expect()
         command(b"cat " + target + b"\r", b"\na\n")
         send(b"vi " + target + b"\r")
-        expect(b"-- NORMAL --")
+        reopened = expect(b"-- NORMAL --")
+        if b"\x1b[2Ka\x1b[2;1H" not in reopened or reopened.count(b"~") != 7:
+            raise SystemExit("Unexpected vi contents or viewport on reopen")
         send(b"x:q\r")
         expect(b"Unsaved changes")
         send(b":q!\r")

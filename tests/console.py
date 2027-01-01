@@ -56,10 +56,14 @@ class Console(unittest.TestCase):
                 prompt()
                 self.assertFalse(termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO))
                 if int(os.environ.get("VI_BUFFER", "0")) >= 3:
-                    os.write(master, b"vi /data/f\r\niac\x1b[Db\x1b:wq\rcat /data/f\rreboot\r")
+                    os.write(master, b"vi /data/f\r\niac\x1b[Db\x1b:w\r:q\rvi /data/f\r:q\rcat /data/f\rreboot\r")
                     response = prompt()
                     self.assertIn(b"\x1b[?1049h", response)
-                    self.assertIn(b"\x1b[?1049l", response)
+                    self.assertEqual(response.count(b"\x1b[2J\x1b[H\x1b[?25h\x1b[?1049l"), 2)
+                    reopened = response.rsplit(b"\x1b[?1049h", 1)[1].split(b"\x1b[?25h", 1)[0]
+                    self.assertIn(b"\x1b[2Kabc\x1b[2;1H", reopened)
+                    self.assertNotIn(b":q", reopened)
+                    self.assertEqual(reopened.count(b"~"), 7)
                     self.assertIn(b"\nabc\r\n", response)
                     self.assertEqual(self.session(b"vi /data/f\necho after\nexit\n"),
                                      [b"vi: interactive terminal required", b"after"])

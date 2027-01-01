@@ -5,7 +5,10 @@
 namespace evening::vi {
 void Editor::draw() {
     auto& out = ctx.terminal;
-    const auto size = out.size();
+    auto size = out.size();
+    // Keep UART redraws short. Reserve two rows for status and commands.
+    constexpr std::uint16_t text_rows = 8;
+    if (size.rows > text_rows + 2) size.rows = text_rows + 2;
     if (size.rows != screen.rows || size.columns != screen.columns) update = Update::screen;
     screen = size;
     // Leave the final column unused to avoid auto-wrap on a serial terminal.

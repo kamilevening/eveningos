@@ -161,6 +161,9 @@ void edit(Context& ctx, std::string_view path) {
         const auto key = ctx.keys->next();
         if (key.code == Key::error || key.code == Key::eof || e.input(key)) break;
     }
+    // Clear the final command before restoring the shell. Some serial
+    // terminals ignore the alternate-screen switch or retain its contents.
+    ansi::clear(out);
     ansi::cursor(out, true);
     out.write("\033[?1049l");
     out.flush();
