@@ -1,4 +1,4 @@
-# EveningOS 0.5.8-dev · Linux and FreeRTOS
+# EveningOS 0.5.9-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 

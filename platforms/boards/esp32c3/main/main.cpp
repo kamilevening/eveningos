@@ -15,6 +15,12 @@ public:
     void write(std::string_view bytes) override {
         std::fwrite(bytes.data(), 1, bytes.size(), stdout);
     }
+    int read_for(unsigned ms) override {
+        unsigned char c;
+        const auto ticks = pdMS_TO_TICKS(ms);
+        const int count = uart_read_bytes(Board::uart, &c, 1, ticks ? ticks : 1);
+        return count == 1 ? c : count == 0 ? timeout : error;
+    }
     int read() override {
         unsigned char c;
         return uart_read_bytes(Board::uart, &c, 1, portMAX_DELAY) == 1 ? c : error;

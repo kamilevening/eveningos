@@ -7,3 +7,4 @@ endif()
 
 eveningos_library(eveningos_shell include shell.cpp session.cpp)
 target_compile_definitions(eveningos_shell PUBLIC EVENINGOS_COMMAND_CAPACITY=${EVENINGOS_COMMAND_CAPACITY})
+target_link_libraries(eveningos_shell PUBLIC eveningos_terminal)

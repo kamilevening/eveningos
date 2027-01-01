@@ -1,5 +1,8 @@
 """Linux console framing, argument rejection and command isolation."""
 import os
+import select
+import termios
+import time
 import subprocess
 import unittest
 
@@ -34,6 +37,33 @@ class Console(unittest.TestCase):
     def test_long_line_does_not_dispatch_its_suffix(self):
         lines = self.session(b" "*8192 + b"exit\necho alive\n")
         self.assertEqual(lines, [b"Invalid line (95 printable ASCII bytes max)", b"alive"])
+
+    def test_raw_edit_and_restore(self):
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        original = termios.tcgetattr(slave)
+        with subprocess.Popen(["./eveningos"], stdin=slave, stdout=slave) as proc:
+            try:
+                def prompt():
+                    data = b""
+                    deadline = time.monotonic() + 5
+                    while not data.endswith(b" ") or b"type help" not in data:
+                        left = deadline - time.monotonic()
+                        self.assertTrue(left > 0 and select.select([master], [], [], left)[0])
+                        data += os.read(master, 4096)
+                    return data
+                prompt()
+                self.assertFalse(termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO))
+                os.write(master, b"echo ac\x1b[Db\x1b[C!\rreboot\r")
+                self.assertIn(b"\nabc!\r\n", prompt())
+                os.write(master, b"exit\x03echo alive\rexit\r")
+                self.assertEqual(proc.wait(timeout=4), 0)
+                self.assertIn(b"\nalive\r\n", os.read(master, 4096))
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+        self.assertEqual(termios.tcgetattr(slave), original)
 
     def test_tty_prompts(self):
         # Keep stdout on a pipe so the terminal's input echo cannot fake output.

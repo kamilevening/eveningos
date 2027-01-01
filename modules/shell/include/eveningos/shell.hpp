@@ -1,4 +1,5 @@
 #pragma once
+#include <eveningos/terminal.hpp>
 #include <array>
 #include <string_view>
 
@@ -7,11 +8,6 @@
 #endif
 
 namespace evening {
-struct Console {
-    virtual void write(std::string_view bytes) = 0;
-protected:
-    ~Console() = default;
-};
 
 enum class Action { keep, reset, quit };
 using Handler = Action (*)(Console&, std::string_view args, void* context);

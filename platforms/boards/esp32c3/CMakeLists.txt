@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(IDF_TARGET esp32c3)
 set(COMPONENTS main)
-set(PROJECT_VER "0.5.8-dev")
+set(PROJECT_VER "0.5.9-dev")
 option(EVENINGOS_VFS "Enable the board filesystem" ON)
 option(EVENINGOS_FLASH "Mount LittleFS alongside RAM storage" ON)
 if(EVENINGOS_VFS AND EVENINGOS_FLASH)

@@ -7,6 +7,7 @@ int check_runtime();
 int check_headless();
 int check_commands();
 int check_session();
+int check_terminal();
 int check_service_graph();
 int check_service_diamond();
 int check_backend_contract();
@@ -33,6 +34,7 @@ constexpr Test tests[] = {
     {"service_diamond", check_service_diamond},
     {"commands", check_commands},
     {"session", check_session},
+    {"terminal", check_terminal},
     {"backend_contract", check_backend_contract},
     {"vfs", [] { return scenario(check_vfs); }},
     {"ramfs_model", [] { return scenario(check_vfs, "model"); }},

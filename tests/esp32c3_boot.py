@@ -56,7 +56,10 @@ def check(proc, vfs, flash, restart):
         expect(b"EveningOS: stopped")
         return
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.8-dev")
+    command(b"version\n", b"EveningOS 0.5.9-dev")
+    command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
+    command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
+    command(b"reboot\x1b[9~\r", b"Invalid line")
     command(b"echo abx\bcy\x7f\r", b"\nabc\n")
     command(b"echo EveningOS: stopped\r", b"\nEveningOS: stopped\n")
     command(b"echo " + b"x"*90 + b"\r", b"\n" + b"x"*90 + b"\n")

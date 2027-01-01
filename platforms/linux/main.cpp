@@ -2,6 +2,7 @@
 #include <eveningos/session.hpp>
 #include <eveningos/system/commands.hpp>
 #include "host.hpp"
+#include "terminal.hpp"
 #include <cstdio>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -10,19 +11,6 @@
 #include <eveningos/vfs/commands.hpp>
 #endif
 using namespace evening;
-class LinuxPort final : public Terminal {
-    int read() override {
-        const int c = std::getchar();
-        if (c == EOF) return std::ferror(stdin) ? error : end;
-        return c;
-    }
-    void flush() override { std::fflush(stdout); }
-public:
-    void write(std::string_view bytes) override {
-        std::fwrite(bytes.data(), 1, bytes.size(), stdout);
-    }
-};
-
 struct Processes {
     static constexpr CommandSpec spec{"ps", "Linux process ID"};
     static Action execute(Console& out, std::string_view) {
@@ -55,7 +43,8 @@ static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
     if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
-    return run_session(shell, port, InputMode::cooked, isatty(STDIN_FILENO) ? brand::prompt : "");
+    const auto mode = port.raw() ? InputMode::raw : InputMode::cooked;
+    return run_session(shell, port, mode, isatty(STDIN_FILENO) ? brand::prompt : "");
 }
 
 static int failure(RuntimeResult result) {

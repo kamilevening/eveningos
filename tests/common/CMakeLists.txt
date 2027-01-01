@@ -1,5 +1,5 @@
 add_library(common_checks STATIC
-    suite.cpp ../headless.cpp ../runtime.cpp ../commands.cpp ../session.cpp
+    suite.cpp ../terminal.cpp ../headless.cpp ../runtime.cpp ../commands.cpp ../session.cpp
     ../service_diamond.cpp ../service_graph.cpp ../backend_contract.cpp
     ../vfs.cpp ../ownership.cpp ../littlefs.cpp ../power_loss.cpp)
 target_compile_definitions(common_checks PRIVATE
