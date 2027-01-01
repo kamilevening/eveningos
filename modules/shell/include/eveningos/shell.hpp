@@ -53,6 +53,7 @@ enum class Registration { ok, invalid, duplicate, full };
 
 class Shell {
 public:
+    static constexpr std::size_t builtin_count = 1; // help
     static constexpr std::size_t capacity = EVENINGOS_COMMAND_CAPACITY;
     static_assert(capacity > 0);
     explicit Shell(Console& console);

@@ -28,6 +28,30 @@ struct Name {
         else std::copy(path.begin(), path.end(), text);
     }
 };
+// The VFS rejects '~' in user paths. Claim this private root entry once,
+// before creating it, so a cut even during file creation is recoverable.
+constexpr char scratch[] = "~eveningos-save";
+constexpr unsigned char owner_attr = 0xe5;
+constexpr char owner_id[] = "EveningOS/save/1";
+
+int claim_scratch(lfs_t& fs) {
+    char id[sizeof owner_id];
+    const auto n = lfs_getattr(&fs, "/", owner_attr, id, sizeof id);
+    if (n < 0 && n != LFS_ERR_NOATTR) return n;
+    const bool owned = n == int(sizeof id) && !std::memcmp(id, owner_id, sizeof id);
+    if (!owned && n != LFS_ERR_NOATTR) return LFS_ERR_EXIST;
+
+    lfs_info info{};
+    const int rc = lfs_stat(&fs, scratch, &info);
+    if (rc == LFS_ERR_NOENT)
+        return owned ? 0 : lfs_setattr(&fs, "/", owner_attr, owner_id, sizeof owner_id);
+    if (rc < 0) return rc;
+    if (!owned || info.type != LFS_TYPE_REG) return LFS_ERR_EXIST;
+    // Reclaim only this volume's reserved file on the next save. Legacy
+    // .eos-save-N paths are ordinary user files and must remain untouched.
+    return lfs_remove(&fs, scratch);
+}
+
 bool dot(const char* name) {
     return !std::strcmp(name,".") || !std::strcmp(name,"..");
 }
@@ -217,7 +241,7 @@ Error LittleVolume::State::access(Op op, View path, View data, Output out) {
         if (rc < 0) return translate(rc);
         lfs_info info{};
         while ((rc = lfs_dir_read(&fs,&dir,&info)) > 0) {
-            if (dot(info.name)) continue;
+            if (dot(info.name) || (path.empty() && !std::strcmp(info.name, scratch))) continue;
             out(info.name);
             out(info.type == LFS_TYPE_DIR ? "/\n" : "\n");
         }
@@ -314,32 +338,26 @@ Error LittleVolume::replace(View path, View bytes) {
     if (stat < 0 && stat != LFS_ERR_NOENT) return translate(stat);
     if (!stat && info.type == LFS_TYPE_DIR) return Error::is_dir;
 
-    // Use the spare whole-file handle. Never truncate a pre-existing
-    // scratch file, even after a previous interrupted save.
     auto& h = s.handles.back();
     if (h.used) return Error::busy;
+    int rc = claim_scratch(s.fs);
+    if (rc == LFS_ERR_EXIST) return Error::scratch_conflict;
+    if (rc < 0) return translate(rc);
     h.config.buffer = h.cache;
-    char temp[] = ".eos-save-0";
-    for (char digit = '0'; digit <= '9'; ++digit) {
-        temp[sizeof temp - 2] = digit;
-        if (path == temp) continue;
-        int rc = lfs_file_opencfg(&s.fs, &h.file, temp,
-            LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL, &h.config);
-        if (rc == LFS_ERR_EXIST || rc == LFS_ERR_ISDIR) continue;
-        if (rc < 0) return translate(rc);
-        h.used = true;
-        if (!bytes.empty()) {
-            const auto n = lfs_file_write(&s.fs, &h.file, bytes.data(), bytes.size());
-            if (n < 0) rc = n;
-            else if (static_cast<std::size_t>(n) != bytes.size()) rc = LFS_ERR_IO;
-        }
-        const int closed = lfs_file_close(&s.fs, &h.file);
-        h.used = false;
-        if (!rc) rc = closed;
-        if (!rc) rc = lfs_rename(&s.fs, temp, target.text);
-        if (rc < 0) lfs_remove(&s.fs, temp);
-        return translate(rc);
+    rc = lfs_file_opencfg(&s.fs, &h.file, scratch,
+        LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL, &h.config);
+    if (rc < 0) return translate(rc);
+    h.used = true;
+    if (!bytes.empty()) {
+        const auto n = lfs_file_write(&s.fs, &h.file, bytes.data(), bytes.size());
+        if (n < 0) rc = n;
+        else if (static_cast<std::size_t>(n) != bytes.size()) rc = LFS_ERR_IO;
     }
-    return Error::full;
+    const int closed = lfs_file_close(&s.fs, &h.file);
+    h.used = false;
+    if (!rc) rc = closed;
+    if (!rc) rc = lfs_rename(&s.fs, scratch, target.text);
+    if (rc < 0) lfs_remove(&s.fs, scratch);
+    return translate(rc);
 }
 }

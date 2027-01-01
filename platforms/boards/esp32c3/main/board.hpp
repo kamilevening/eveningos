@@ -18,6 +18,10 @@
 
 namespace evening {
 struct Board final : RuntimeHooks {
+    // Keep the static board buffers in zero-filled BSS on ESP GCC. Defaulting
+    // this constructor puts the entire object in the firmware data image.
+    Board() noexcept {}
+
     static constexpr auto uart = UART_NUM_0;
 #ifdef EVENINGOS_WITH_VFS
     vfs::RamVolume<> data;

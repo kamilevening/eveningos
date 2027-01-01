@@ -116,6 +116,7 @@ Registration install(Shell& shell, Vfs& fs) {
         Command::bind<Move>(fs),
         Command::bind<Rm>(fs)
     };
+    static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vfs command count");
     return shell.add_group(commands);
 }
 }

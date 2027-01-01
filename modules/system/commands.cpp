@@ -54,6 +54,7 @@ bool register_system(Shell& shell) {
         Command::bind<Version>(), Command::bind<Uptime>(), Command::bind<Echo>(),
         Command::bind<Reboot>(), Command::bind<Exit>()
     };
+    static_assert(sizeof group / sizeof group[0] == system_command_count, "Update system command count");
     return shell.add_group(group) == Registration::ok;
 }
 }

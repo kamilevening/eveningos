@@ -76,6 +76,17 @@ bool failures() {
     dev.fail_sync = false;
     CHECK(fs.write("/f/test", "retry") == Error::ok);
     CHECK(contents(fs, "/f/test", "retry"));
+
+    // Simulate a foreign image with an unclaimed path outside the VFS alphabet.
+    // Use the backend directly only to prepare and inspect that fixture.
+    Volume& raw = volume;
+    CHECK(raw.access(Op::write, "~eveningos-save", "foreign", {}) == Error::ok);
+    CHECK(fs.replace("/f/test", "lost") == Error::scratch_conflict);
+    CHECK(contents(fs, "/f/test", "retry"));
+    std::string foreign;
+    auto collect = [](void* p, View data) { static_cast<std::string*>(p)->append(data); };
+    CHECK(raw.access(Op::read, "~eveningos-save", {}, {collect, &foreign}) == Error::ok);
+    CHECK(foreign == "foreign");
     return true;
 }
 
@@ -118,6 +129,19 @@ bool capacity() {
     CHECK(contents(fs, "/f/keep", "committed"));
     CHECK(fs.remove("/f/big") == Error::ok);
     CHECK(fs.write("/f/reused", {bytes.data(), bytes.size()}) == Error::ok);
+
+    // Exhaust real storage with committed files, then check that an atomic
+    // replacement cannot truncate its destination on a full device.
+    CHECK(fs.replace("/f/keep", "committed") == Error::ok);
+    rc = Error::ok;
+    for (unsigned i = 0; i <= dev.geometry().block_count && rc == Error::ok; ++i)
+        rc = fs.write("/f/fill" + std::to_string(i), {bytes.data(), bytes.size()});
+    CHECK(rc == Error::full);
+    CHECK(fs.replace("/f/keep", {bytes.data(), bytes.size()}) == Error::full);
+    CHECK(contents(fs, "/f/keep", "committed"));
+    CHECK(fs.remove("/f/reused") == Error::ok);
+    CHECK(fs.replace("/f/keep", "recovered") == Error::ok);
+    CHECK(contents(fs, "/f/keep", "recovered"));
     return true;
 }
 
@@ -127,11 +151,16 @@ bool durability() {
     Vfs fs;
     CHECK(volume.format(dev) == Error::ok && volume.mount(dev) == Error::ok);
     CHECK(fs.mount("f", volume) == Error::ok);
-    CHECK(fs.write("/f/.eos-save-0", "keep") == Error::ok);
+    for (int i = 0; i < 10; ++i)
+        CHECK(fs.write("/f/.eos-save-" + std::to_string(i), "keep") == Error::ok);
+    CHECK(fs.write("/f/~eveningos-save", "user") == Error::invalid);
     CHECK(fs.replace("/f/log", "longer") == Error::ok);
     CHECK(fs.replace("/f/log", "ok") == Error::ok);
     CHECK(contents(fs, "/f/log", "ok"));
-    CHECK(contents(fs, "/f/.eos-save-0", "keep"));
+    for (int i = 0; i < 10; ++i)
+        CHECK(contents(fs, "/f/.eos-save-" + std::to_string(i), "keep"));
+    CHECK(fs.replace("/f/.eos-save-0", "") == Error::ok);
+    CHECK(contents(fs, "/f/.eos-save-0", ""));
     auto writer = fs.open("/f/log", Mode::truncate);
     const std::string record(4100, 'r');
     CHECK(writer && writer.write(record).count == record.size());

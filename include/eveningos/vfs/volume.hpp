@@ -6,7 +6,7 @@
 namespace evening::vfs {
 using View = std::string_view;
 enum class Error { ok, invalid, too_long, missing, exists, not_dir, is_dir,
-                   not_empty, read_only, busy, full, too_large, io, cross_volume, closed, mode, unsupported, handles };
+                   not_empty, read_only, busy, full, too_large, io, cross_volume, closed, mode, unsupported, handles, scratch_conflict };
 View message(Error error);
 
 enum class Op { directory, list, read, write, mkdir, remove, touch };

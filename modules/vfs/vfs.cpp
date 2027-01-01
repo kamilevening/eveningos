@@ -21,6 +21,7 @@ View message(Error error) {
         case Error::mode: return "wrong open mode";
         case Error::unsupported: return "unsupported operation";
         case Error::handles: return "open file limit";
+        case Error::scratch_conflict: return "save path occupied";
         case Error::io: return "I/O error";
     }
     return "unknown error";

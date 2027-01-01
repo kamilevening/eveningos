@@ -9,6 +9,10 @@
 #endif
 #include "board.hpp"
 #include <cstdio>
+#ifdef EVENINGOS_RESOURCE_PROBE
+#include "esp_heap_caps.h"
+#include "freertos/task.h"
+#endif
 
 namespace {
 using namespace evening;
@@ -36,6 +40,15 @@ Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
     if (*board.settings.prompt) prompt = board.settings.prompt;
 #endif
     Shell shell(port);
+    constexpr auto required = Shell::builtin_count + system_command_count
+#ifdef EVENINGOS_WITH_VFS
+        + vfs::command_count
+#endif
+#ifdef EVENINGOS_WITH_VI
+        + vi::command_count
+#endif
+        ;
+    static_assert(Shell::capacity >= required, "Increase EVENINGOS_COMMAND_CAPACITY");
     if (!register_system(shell)) return Session::setup_error;
 #ifdef EVENINGOS_WITH_VFS
     if (vfs::install(shell, *board.fs) != Registration::ok) return Session::setup_error;
@@ -72,6 +85,13 @@ extern "C" void app_main() {
         const auto end = session(port, board);
         if (end == Session::setup_error) port.write("Command registration failed\n");
         if (end == Session::input_error) port.write("UART read failed\n");
+#ifdef EVENINGOS_RESOURCE_PROBE
+        // Capture before printing. printf itself can raise the stack high-water mark.
+        const auto stack = uxTaskGetStackHighWaterMark(nullptr);
+        const auto heap = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+        std::printf("EveningOS resources stack_free=%u heap_free=%u\n",
+                    unsigned(stack), unsigned(heap));
+#endif
         const auto request = end == Session::reboot ? SystemRequest::reboot : SystemRequest::shutdown;
         if (!runtime.request(request) || !runtime.process()) {
             std::puts("\036EveningOS: transition failed");

@@ -12,6 +12,8 @@ struct Vi {
 }
 
 Registration install(Shell& shell, Context& ctx) {
-    return shell.add(Command::bind<Vi>(ctx));
+    const Command commands[] = {Command::bind<Vi>(ctx)};
+    static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vi command count");
+    return shell.add_group(commands);
 }
 }

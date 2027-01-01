@@ -46,6 +46,8 @@ class Persistence(unittest.TestCase):
     @unittest.skipUnless(os.getenv("TEST_CONFIG_VI"), "Requires vi and persistent settings")
     def test_edit_boot_settings(self):
         self.invoke("--format-flash")
+        legacy = [f"/flash/.eos-save-{i}" for i in range(10)]
+        self.assertEqual(self.invoke("--flash", "".join(f"write {name} kept\n" for name in legacy)), [])
         original = subprocess.check_output(["./eveningos"], input=b"exit\n").splitlines()[0]
         master, slave = os.openpty()
         self.addCleanup(os.close, master)
@@ -77,6 +79,8 @@ class Persistence(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     proc.kill()
+
+        self.assertEqual(self.invoke("--flash", "".join(f"cat {name}\n" for name in legacy)), ["kept"] * 10)
 
     def test_restart(self):
         self.invoke("--format-flash")

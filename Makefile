@@ -49,7 +49,8 @@ ESP32C3_SAVE := "$(ESP32C3_STATE)"
 else
 ESP32C3_BUILD := $(CURDIR)/build/esp32c3-volatile
 endif
-ESP32C3_IDF = idf.py $(FEATURE_FLAGS) -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
+ESP32C3_PROBE ?= OFF
+ESP32C3_IDF = idf.py -D EVENINGOS_RESOURCE_PROBE=$(ESP32C3_PROBE) $(FEATURE_FLAGS) -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
 
 ESP32C3_RUN = python3 $(ESP32C3_DIR)/qemu.py "$(ESP32C3_BUILD)/qemu_flash.bin"
 
@@ -65,7 +66,13 @@ esp32c3-size:
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
-	CONFIG=$(CONFIG) VI=$(VI) VI_BUFFER=$(VI_BUFFER) HISTORY=$(HISTORY) python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
+	ESP32C3_PROBE=$(ESP32C3_PROBE) CONFIG=$(CONFIG) VI=$(VI) VI_BUFFER=$(VI_BUFFER) HISTORY=$(HISTORY) python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
+
+# Measure the normal image, then run the probes in a separate QEMU build.
+.PHONY: esp32c3-audit
+esp32c3-audit: esp32c3
+	python3 tests/esp32c3_size.py "$(ESP32C3_BUILD)/eveningos"
+	$(MAKE) esp32c3-test ESP32C3_PROBE=ON ESP32C3_BUILD="$(ESP32C3_BUILD)-audit"
 
 # The self-test image has its own SDK configuration, build tree and flash.
 ESP32C3_TEST_BUILD := $(CURDIR)/build/esp32c3-tests

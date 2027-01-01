@@ -19,7 +19,7 @@ bool read_equals(Vfs& fs, View path, View expected) {
 
 // Only the copied flash is mounted here. No callback re-enters the live VFS.
 struct Cuts : MemoryFlash {
-    bool active = false;
+    bool active = false, retry = false;
     unsigned erases = 0, programs = 0, old_seen = 0, new_seen = 0, failed = 0;
 
     void inspect(MemoryFlash& copy, const char* point) {
@@ -27,8 +27,15 @@ struct Cuts : MemoryFlash {
         Vfs reboot;
         if (recovered.mount(copy) == Error::ok && reboot.mount("f", recovered) == Error::ok &&
             read_equals(reboot, "/f/other", "untouched")) {
-            if (read_equals(reboot, "/f/data", before)) { ++old_seen; return; }
-            if (read_equals(reboot, "/f/data", after)) { ++new_seen; return; }
+            const bool old = read_equals(reboot, "/f/data", before);
+            if ((old || read_equals(reboot, "/f/data", after)) &&
+                (!retry || (reboot.replace("/f/data", "retry") == Error::ok &&
+                            read_equals(reboot, "/f/data", "retry") &&
+                            read_equals(reboot, "/f/other", "untouched")))) {
+                if (old) ++old_seen;
+                else ++new_seen;
+                return;
+            }
         }
         std::fprintf(stderr, "Invalid recovery at %s (erase %u, program %u)\n",
                      point, erases, programs);
@@ -69,6 +76,7 @@ static int exercise(bool replace) {
     if (volume.format(flash) != Error::ok || volume.mount(flash) != Error::ok ||
         fs.mount("f", volume) != Error::ok || fs.write("/f/data", before) != Error::ok ||
         fs.write("/f/other", "untouched") != Error::ok) return 1;
+    flash.retry = replace;
     flash.active = true;
     if ((replace ? fs.replace("/f/data", after) : fs.write("/f/data", after)) != Error::ok) return 2;
     flash.active = false;

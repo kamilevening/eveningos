@@ -43,9 +43,19 @@ static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
     if (*host.settings.prompt) prompt = host.settings.prompt;
 #endif
     Shell shell(port);
-    if (!register_system(shell) ||
-        shell.add(Command::bind<Processes>()) != Registration::ok ||
-        shell.add(Command::bind<Memory>()) != Registration::ok) return Session::setup_error;
+    const Command local[] = {Command::bind<Processes>(), Command::bind<Memory>()};
+    constexpr auto required = Shell::builtin_count + system_command_count
+        + sizeof local / sizeof local[0]
+#ifdef EVENINGOS_WITH_VFS
+        + vfs::command_count
+#endif
+#ifdef EVENINGOS_WITH_VI
+        + vi::command_count
+#endif
+        ;
+    static_assert(Shell::capacity >= required, "Increase EVENINGOS_COMMAND_CAPACITY");
+    if (!register_system(shell) || shell.add_group(local) != Registration::ok)
+        return Session::setup_error;
 #ifdef EVENINGOS_WITH_VFS
     if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif

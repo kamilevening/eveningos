@@ -38,6 +38,17 @@ def check(proc, vfs, flash, restart):
         proc.stdin.write(line)
         proc.stdin.flush()
 
+    def transition(marker):
+        data = expect(marker)
+        if os.getenv("ESP32C3_PROBE") == "ON":
+            sample = re.search(rb"EveningOS resources stack_free=(\d+) heap_free=(\d+)", data)
+            if not sample:
+                raise SystemExit("Missing resource measurement")
+            stack, heap = map(int, sample.groups())
+            if stack < 2048 or heap < 280 * 1024:
+                print(f"Review memory headroom: {stack} stack, {heap} heap bytes free", file=sys.stderr)
+        return data
+
     def command(line, result=None):
         send(line)
         response = expect()
@@ -56,6 +67,8 @@ def check(proc, vfs, flash, restart):
     if restart:
         if editor:
             command(b"cat " + target + b"\r", b"\na\n")
+            for i in range(10):
+                command(f"cat /flash/.eos-save-{i}\r".encode(), b"\nkept\n")
         command(b"cat /flash/log/after\r", b"\nsurvived reboot\n")
         command(b"cat /flash/log/before\r", b"vfs: not found")
         command(b"cat /data/temporary\r", b"vfs: not found")
@@ -65,7 +78,7 @@ def check(proc, vfs, flash, restart):
             command(b"write /flash/eveningos.conf vi.rows=3\r")
             prompt = PROMPT
             send(b"reboot\r")
-            expect()
+            transition(prompt)
             if editor:
                 send(b"vi " + target + b"\r")
                 if expect(b"-- NORMAL --").count(b"~") != 2:
@@ -74,7 +87,7 @@ def check(proc, vfs, flash, restart):
                 expect()
             command(b"rm /flash/eveningos.conf\r")
         send(b"exit\r")
-        expect(b"EveningOS: stopped")
+        transition(b"EveningOS: stopped")
         return
     up, down = b"\x1b[A", b"\x1b[B"
     depth = int(os.environ.get("HISTORY", "5"))
@@ -90,7 +103,7 @@ def check(proc, vfs, flash, restart):
     else:
         command(up + b"echo disabled\r", b"\ndisabled\n")
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.11-dev")
+    command(b"version\n", b"EveningOS 0.5.12-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -143,6 +156,9 @@ def check(proc, vfs, flash, restart):
         command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
     if (b"vi - " in help_text) != editor:
         raise SystemExit("Incorrect vi registration")
+    if editor and flash:
+        for i in range(10):
+            command(f"write /flash/.eos-save-{i} kept\r".encode())
     if editor:
         send(b"vi " + target + b"\r\n")
         expect(b"New file")
@@ -167,7 +183,7 @@ def check(proc, vfs, flash, restart):
         command(b"write /flash/eveningos.conf prompt=board>\r")
         prompt = b"board> "
     send(b"reboot\r")
-    boot = expect()
+    boot = transition(prompt)
     if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:
         raise SystemExit("Missing CPU reboot")
     # A stale history would recall the reboot command here.
@@ -181,7 +197,7 @@ def check(proc, vfs, flash, restart):
         command(b"mv /flash/log/before /flash/log/after\r")
         command(b"write /data/temporary volatile\r")
     send(b"exit\r")
-    expect(b"EveningOS: stopped")
+    transition(b"EveningOS: stopped")
 
 
 def launch(args, vfs, flash, restart=False):
