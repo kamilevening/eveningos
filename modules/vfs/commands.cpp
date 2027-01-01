@@ -26,80 +26,68 @@ struct Pwd {
 };
 
 struct Cd {
-    static constexpr CommandSpec spec{"cd", "[DIR]  Change directory", true};
+    static constexpr CommandSpec spec{"cd", "Change directory", {"[DIR]", 0, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        return report(out, fs.cd(args.empty() ? "/" : args));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.cd(args.count() ? args[0] : "/"));
     }
 };
 
 struct Ls {
-    static constexpr CommandSpec spec{"ls", "[DIR]  List entries", true};
+    static constexpr CommandSpec spec{"ls", "List entries", {"[DIR]", 0, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        return report(out, fs.list(args.empty() ? "." : args, sink(out)));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.list(args.count() ? args[0] : ".", sink(out)));
     }
 };
 
 struct Mkdir {
-    static constexpr CommandSpec spec{"mkdir", "DIR  Create directory", true};
+    static constexpr CommandSpec spec{"mkdir", "Create directory", {"DIR", 1, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        return report(out, fs.mkdir(args));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.mkdir(args[0]));
     }
 };
 
 struct Cat {
-    static constexpr CommandSpec spec{"cat", "FILE  Print contents", true};
+    static constexpr CommandSpec spec{"cat", "Print contents", {"FILE", 1, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        const auto error = fs.read(args, sink(out));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        const auto error = fs.read(args[0], sink(out));
         if (error == Error::ok) out.write("\n");
         return report(out, error);
     }
 };
 
 struct Write {
-    static constexpr CommandSpec spec{"write", "FILE TEXT  Replace contents", true};
+    static constexpr CommandSpec spec{"write", "Replace contents", {"PATH TEXT", 2, 2, true}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        const auto split = args.find_first_of(" \t");
-        const auto start = args.find_first_not_of(" \t", split);
-        if (start == View::npos) {
-            out.write("Usage: write PATH TEXT\n");
-            return Action::keep;
-        }
-        return report(out, fs.write(args.substr(0, split), args.substr(start)));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.write(args[0], args[1]));
     }
 };
 
 struct Touch {
-    static constexpr CommandSpec spec{"touch", "FILE  Create if absent", true};
+    static constexpr CommandSpec spec{"touch", "Create if absent", {"FILE", 1, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        return report(out, fs.touch(args));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.touch(args[0]));
     }
 };
 
 struct Move {
-    static constexpr CommandSpec spec{"mv", "SOURCE DEST  Move without overwrite", true};
+    static constexpr CommandSpec spec{"mv", "Move without overwrite", {"SOURCE DEST", 2, 2}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        const auto split = args.find_first_of(" \t");
-        const auto start = args.find_first_not_of(" \t", split);
-        if (start == View::npos || args.find_first_of(" \t", start) != View::npos) {
-            out.write("Usage: mv SOURCE DEST\n");
-            return Action::keep;
-        }
-        return report(out, fs.move(args.substr(0, split), args.substr(start)));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.move(args[0], args[1]));
     }
 };
 
 struct Rm {
-    static constexpr CommandSpec spec{"rm", "PATH  Remove file or empty directory", true};
+    static constexpr CommandSpec spec{"rm", "Remove file or empty directory", {"PATH", 1, 1}};
 
-    static Action execute(Vfs& fs, Console& out, View args) {
-        return report(out, fs.remove(args));
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, fs.remove(args[0]));
     }
 };
 }

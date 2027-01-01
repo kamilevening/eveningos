@@ -1,4 +1,4 @@
-# EveningOS 0.5.12-dev · Linux and FreeRTOS
+# EveningOS 0.5.13-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -77,14 +77,15 @@ rm archive
 - `/data` uses RAM. Files survive a logical reboot, which resets the working directory to root. Exiting the process discards files on this mount.
 - `/flash` uses LittleFS when launched with `--flash IMAGE`.
 - `/proc` generates read-only values when read. The uptime unit is milliseconds.
-- `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining nonempty text on that line. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
+- `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining text on that line. Use `write FILE ""` to empty it. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
 - Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards, quoting or redirection.
 
 ### File operations
 
 - `touch FILE` creates an empty file or preserves the existing contents. The RAM backend does not store timestamps.
 - `mv SOURCE DEST` accepts either a new path or an existing directory. A trailing slash on the destination requires an existing directory. Moves stay on one volume and refuse overwrites, moving a directory into itself, or moving the working directory or its ancestors. Before renaming a tree the RAM backend checks every resulting path. It reuses the existing slots, including on a full volume.
-- `echo [TEXT]` prints text with a newline on any build with system commands. It treats `>` literally. Use `write FILE TEXT` to save text.
+- Use `help vi`, `vi -h` or `vi --help` for command help. Options precede operands. Use `--` to end option parsing.
+- `echo -n TEXT` omits the newline. Single and double quotes preserve spaces, as in `write file "  two  words  "`. Use `echo -- -h` or `echo "-h"` to print a literal flag. Filename restrictions still apply.
 
 ### Integration
 
@@ -271,11 +272,11 @@ Each command type defines its help entry and behaviour together. This example co
 using namespace evening;
 
 struct Calibrate {
-    static constexpr CommandSpec spec{"calibrate", "Calibrate motor", true};
+    static constexpr CommandSpec spec{"calibrate", "Calibrate motor", {"TARGET", 1, 1}};
 
-    static Action execute(int& calls, Console& out, std::string_view target) {
+    static Action execute(int& calls, Console& out, const Arguments& args) {
         ++calls;
-        out.write(target);
+        out.write(args[0]);
         return Action::keep;
     }
 };
@@ -285,13 +286,13 @@ Registration install(Shell& shell, int& calls) {
 }
 ```
 
-Call `install(shell, calls)` once and check for `Registration::ok`. Then `shell.execute("calibrate left motor")` passes `"left motor"` to the handler. The mutable context must stay alive at a stable address for the session. Binding produces the same descriptor as a plain function callback. The shell stores no command instance. Existing callbacks remain supported.
+Call `install(shell, calls)` once and check for `Registration::ok`. Then `shell.execute("calibrate 'left motor'")` passes `"left motor"` to the handler. The mutable context must stay alive at a stable address for the session. Argument views expire when the handler returns.
 
-Stateless commands use `Command::bind<T>()` and define `static Action execute(Console&, std::string_view)`. See `Echo` in [the system commands](modules/system/commands.cpp). The same descriptor supports both signatures.
+Stateless commands use `Command::bind<T>()` and define `static Action execute(Console&, const Arguments&)`. See `Echo` in [the system commands](modules/system/commands.cpp). The same descriptor supports both signatures.
 
 For a group, list bound descriptors in a `Command` array and call `shell.add_group` once. See [the VFS commands](modules/vfs/commands.cpp). Add one type and one registration entry per new command. No dispatcher edits are required.
 
-By default each shell holds 24 entries including help. Names are unique, case-sensitive printable ASCII tokens. The final flag accepts an optional argument string. The parser trims spaces and tabs around it and leaves internal spacing intact. Handlers validate their own arguments.
+By default each shell holds 24 entries including help. Names are unique, case-sensitive printable ASCII tokens. Declare operands with `{usage, minimum, maximum}`. A fourth value of `true` keeps the remaining text together. ESP32-C3 uses static bindings by default. Set `EVENINGOS_STATIC_COMMANDS=OFF` for plain callbacks.
 
 The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
 

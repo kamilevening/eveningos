@@ -1,8 +1,9 @@
+#include <string>
 #include <eveningos/shell.hpp>
 
 using namespace evening;
 struct Capture final : Console {
-    std::string_view last;
+    std::string last;
     void write(std::string_view bytes) override { last = bytes; }
 };
 

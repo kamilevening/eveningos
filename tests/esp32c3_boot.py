@@ -103,7 +103,15 @@ def check(proc, vfs, flash, restart):
     else:
         command(up + b"echo disabled\r", b"\ndisabled\n")
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.12-dev")
+    for entry in help_text.splitlines():
+        if b" - " in entry:
+            name = entry.split(b" - ", 1)[0]
+            command(name + b" -h\r", b"Usage: " + name)
+    command(b"help echo\r", b"-n, --no-newline")
+    command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
+    command(b"echo -- --help\r", b"\n--help\n")
+    command(b"echo 'open\r", b"Unclosed quote.")
+    command(b"version\n", b"EveningOS 0.5.13-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -125,6 +133,9 @@ def check(proc, vfs, flash, restart):
         command(b"mkdir /data/docs\r")
         command(b"cd /data/docs\r")
         command(b"pwd\r", b"\n/data/docs\n")
+        command(b"write a 'first  value'\r")
+        command(b"write a \"oops\r", b"Unclosed quote.")
+        command(b"cat a\r", b"\nfirst  value\n")
         command(b"write a hello world\r")
         command(b"mv a b\r")
         command(b"cat b\r", b"\nhello world\n")

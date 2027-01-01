@@ -9,6 +9,21 @@ def session(*commands, exe="eveningos"):
 
 
 class Storage(unittest.TestCase):
+    def test_quoted_text_and_options(self):
+        self.assertEqual(session("cd data", 'write -- -h "  hello   world  "', "cat -- -h",
+                                 "mv -- -h -r", "cat '-r'", "rm -- -r", "ls"),
+                         ["  hello   world  "] * 2)
+        self.assertEqual(session("cd data", r'write f "a \"quote\""', "cat f",
+                                 "write f -h", "cat f", 'write f ""', "cat f"),
+                         ['a "quote"', "-h", ""])
+
+    def test_rejected_input_preserves_files(self):
+        self.assertEqual(session("cd data", "mkdir parent", "write parent/f keep",
+                                 "rm -r parent", 'write parent/f "oops', "mv parent/f 'bad",
+                                 'touch "bad path"', "cat parent/f"),
+                         ["Unknown option. Try rm -h.", "Unclosed quote.", "Unclosed quote.",
+                          "vfs: invalid path", "keep"])
+
     def test_proc_and_root(self):
         self.assertEqual(session("cd /proc", "ls", "cd", "pwd", "cat /", "cat /proc",
                                  "mkdir /outside", "rm /proc/version", "cat /proc/unknown"),
@@ -117,7 +132,7 @@ class Storage(unittest.TestCase):
     def test_invalid_arguments(self):
         self.assertEqual(session("mv", "mv x", "mv x y z", "touch", "touch x y",
                                  "touch /data/x/", "pwd arg", "ls /data"),
-                         ["Usage: mv SOURCE DEST"]*3 + ["vfs: invalid path"]*3 +
+                         ["Usage: mv SOURCE DEST"]*3 + ["Usage: touch FILE"]*2 + ["vfs: invalid path"] +
                          ["Unexpected arguments. Try help."])
 
     def test_vfs_help(self):

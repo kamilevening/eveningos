@@ -30,10 +30,14 @@ struct Uptime {
 };
 
 struct Echo {
-    static constexpr CommandSpec spec{"echo", "[TEXT]  Print text", true};
-    static Action execute(Console& out, std::string_view args) {
-        if (!args.empty()) out.write(args);
-        out.write("\n");
+    enum : std::uint32_t { NoNewline = 1 };
+    static constexpr OptionSpec options[] = {
+        {'n', "no-newline", "Omit the final newline", NoNewline}
+    };
+    static constexpr CommandSpec spec{"echo", "Print text", {"[TEXT]", 0, 1, true}, options};
+    static Action execute(Console& out, const Arguments& args) {
+        if (args.count()) out.write(args[0]);
+        if (!args.has(NoNewline)) out.write("\n");
         return Action::keep;
     }
 };

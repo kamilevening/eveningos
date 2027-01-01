@@ -9,6 +9,30 @@ def run(commands, name='eveningos'):
 
 
 class Host(unittest.TestCase):
+    def test_command_help(self):
+        for binary in ("eveningos", "minimal"):
+            names = [line.split(" - ")[0] for line in run("help\n", binary).splitlines()[1:]]
+            for name in names:
+                with self.subTest(binary=binary, command=name):
+                    detail = run(f"help {name}\n", binary).splitlines()[1:]
+                    self.assertTrue(any(s.startswith("Usage: " + name) for s in detail))
+                    self.assertIn("-h, --help", "\n".join(detail))
+                    if name == "vi":
+                        self.assertIn(":wq", "\n".join(detail))
+                    if name == "echo":
+                        self.assertIn("-n, --no-newline", "\n".join(detail))
+                    actual = run(f"{name} -h\n{name} --help\necho alive\n", binary)
+                    self.assertEqual(actual.splitlines()[1:], detail * 2 + ["alive"])
+        self.assertEqual(run("help missing\nhelp vi extra\n").splitlines()[1:],
+                         ["Unknown command. Try help.", "Usage: help [COMMAND]"])
+
+    def test_echo_options(self):
+        for binary in ("eveningos", "minimal"):
+            self.assertEqual(run('echo -n "a  "\necho --no-newline b\necho c\n'
+                                 'echo "-h"\necho -- --help\necho \'\'\necho -z\n', binary)
+                             .splitlines()[1:], ["a  bc", "-h", "--help", "",
+                                                 "Unknown option. Try echo -h."])
+
     def test_echo(self):
         for binary in ["eveningos", "minimal"]:
             out = run("echo\necho   hi   there  \necho > file\n", binary)
@@ -46,7 +70,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.12-dev'), 1)
+        self.assertEqual(out.count('0.5.13-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')

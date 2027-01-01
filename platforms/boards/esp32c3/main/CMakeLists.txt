@@ -9,6 +9,8 @@ option(EVENINGOS_RESOURCE_PROBE "Report heap and main task stack after the sessi
 if(EVENINGOS_RESOURCE_PROBE)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE EVENINGOS_RESOURCE_PROBE)
 endif()
+# The board registers only static definitions. Keep each binding at two pointers.
+option(EVENINGOS_STATIC_COMMANDS "Omit runtime callback descriptors" ON)
 set(EVENINGOS_COMMAND_CAPACITY 8)
 if(EVENINGOS_VFS)
   option(EVENINGOS_VI "Build the vi editor" ON)

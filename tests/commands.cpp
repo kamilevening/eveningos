@@ -91,6 +91,12 @@ static bool service_commands() {
     };
     constexpr auto both = "driver healthy autostart=on\nclient healthy autostart=on\n";
     constexpr auto usage = "Usage: service list | status [name] | start/stop/restart [name] | enable/disable NAME\n";
+    if (shell.execute("help service") != Action::keep) return false;
+    const auto detail = out.text;
+    if (detail.find(usage) == detail.npos || !check("service -h", detail) ||
+        !check("service --help", detail)) return false;
+    if (!check("service stop \"\"", usage) || !check("service list", both) ||
+        !check("service status 'client'", "client healthy autostart=on\n")) return false;
     if (!check("service stop driver", "In use by client\n") ||
         !check("service restart driver", "In use by client\n") ||
         !check("service disable", usage) || !check("service stop client extra", usage) ||
@@ -157,6 +163,10 @@ TEST_ENTRY(commands)() {
     out.text.clear();
     shell.execute("help");
     if (out.text != "help - List registered commands\necho - Echo text\n") return 5;
+
+    out.text.clear();
+    if (shell.execute("echo --help") != Action::keep ||
+        out.text.find("Usage: echo [TEXT]") == out.text.npos) return 22;
 
     char names[Shell::capacity][32]{};
     for (std::size_t i = 2; i < Shell::capacity; ++i) {

@@ -1,5 +1,6 @@
 #pragma once
 #include <eveningos/terminal.hpp>
+#include <eveningos/shell/arguments.hpp>
 #include <array>
 #include <string_view>
 
@@ -12,41 +13,56 @@ namespace evening {
 enum class Action { keep, reset, quit };
 using Handler = Action (*)(Console&, std::string_view args, void* context);
 
-struct CommandSpec {
-    std::string_view name;
-    std::string_view description;
-    bool accepts_args = false;
-};
-
 struct Command {
-    std::string_view name;
-    std::string_view description;
-    Handler handler;
-    void* context = nullptr;
-    bool accepts_args = false;
+    using Invoke = Action (*)(Console&, const Arguments&, void*);
+    struct Definition {
+        CommandSpec spec;
+        Invoke invoke;
+    };
 
-    // Stateless commands share the same descriptor and dispatch path.
+    Command() = default;
+#ifndef EVENINGOS_STATIC_COMMANDS
+    // Runtime callback registrations retain the old borrowed-string contract.
+    Command(std::string_view name, std::string_view description, Handler handler,
+            void* state = nullptr, bool accepts = false)
+        : context(state), raw{name, description, handler, accepts} {}
+#endif
+
     template<class T>
     static Command bind() {
-        constexpr CommandSpec spec = T::spec;
-        return {spec.name, spec.description,
-                [](Console& out, std::string_view args, void*) -> Action {
-                    return T::execute(out, args);
-                },
-                nullptr, spec.accepts_args};
+        static constexpr Definition entry{T::spec,
+            [](Console& out, const Arguments& args, void*) -> Action {
+                if constexpr (T::spec.operands.legacy) return T::execute(out, args[0]);
+                else return T::execute(out, args);
+            }};
+        return Command(entry, nullptr);
     }
 
-    // Bind an existing context without storing an additional command object.
-    // The caller keeps it alive at a stable address for the shell session.
     template<class T, class Context>
     static Command bind(Context& state) {
-        constexpr CommandSpec spec = T::spec;
-        return {spec.name, spec.description,
-                [](Console& out, std::string_view args, void* ptr) -> Action {
-                    return T::execute(*static_cast<Context*>(ptr), out, args);
-                },
-                &state, spec.accepts_args};
+        static constexpr Definition entry{T::spec,
+            [](Console& out, const Arguments& args, void* ptr) -> Action {
+                auto& ctx = *static_cast<Context*>(ptr);
+                if constexpr (T::spec.operands.legacy) return T::execute(ctx, out, args[0]);
+                else return T::execute(ctx, out, args);
+            }};
+        return Command(entry, &state);
     }
+
+private:
+    friend class Shell;
+    Command(const Definition& def, void* ptr) : definition(&def), context(ptr) {}
+    const Definition* definition = nullptr;
+    void* context = nullptr;
+#ifndef EVENINGOS_STATIC_COMMANDS
+    struct Callback {
+        std::string_view name, description;
+        Handler handler;
+        bool accepts;
+    } raw{};
+#endif
+    std::string_view name() const;
+    std::string_view description() const;
 };
 
 enum class Registration { ok, invalid, duplicate, full };
@@ -80,6 +96,8 @@ private:
     Console& port;
     std::array<Command, capacity> commands{};
     std::size_t count = 0;
+    const Command* find(std::string_view name) const;
+    Action dispatch(const Command&, std::string_view input, bool show_help);
     struct Help;
 };
 }

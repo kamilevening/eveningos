@@ -8,6 +8,7 @@ int check_headless();
 int check_commands();
 int check_session();
 int check_history();
+int check_arguments();
 int check_terminal();
 #ifdef EVENINGOS_WITH_CONFIG
 int check_config();
@@ -42,6 +43,7 @@ constexpr Test tests[] = {
     {"commands", check_commands},
     {"session", check_session},
     {"history", check_history},
+    {"arguments", check_arguments},
     {"terminal", check_terminal},
 #ifdef EVENINGOS_WITH_CONFIG
     {"config", check_config},

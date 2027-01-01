@@ -12,7 +12,7 @@ enum class InputMode { cooked, raw };
 // Supply static storage on boards with a small task stack. The extra slot
 // holds the current draft. Navigation state always belongs to one session.
 struct HistoryBuffer {
-    static constexpr std::size_t limit = 95;
+    static constexpr std::size_t limit = Arguments::limit;
     struct Entry {
         char data[limit];
         std::uint8_t size;

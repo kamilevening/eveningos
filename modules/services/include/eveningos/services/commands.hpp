@@ -6,20 +6,14 @@ namespace evening {
 // Optional shell adapter. The registry must outlive the command.
 struct ServiceCommand {
     static constexpr CommandSpec spec{
-        "service", "list | status/start/stop/restart [name] | enable/disable NAME", true};
+        "service", "Inspect or control services",
+        {"list | status [name] | start/stop/restart [name] | enable/disable NAME", 0, 2}};
 
     template<std::size_t Capacity>
-    static Action execute(Services<Capacity>& registry, Console& out, std::string_view args) {
-        const auto split = args.find_first_of(" \t");
-        const auto op = args.substr(0, split);
-        const auto pos = args.find_first_not_of(" \t", split);
-        const auto name = pos == args.npos ? std::string_view{} : args.substr(pos);
+    static Action execute(Services<Capacity>& registry, Console& out, const Arguments& args) {
+        const auto op = args[0];
+        const auto name = args[1];
         auto result = StartResult::ok;
-        constexpr auto usage = "Usage: service list | status [name] | start/stop/restart [name] | enable/disable NAME\n";
-        if (name.find_first_of(" \t") != name.npos) {
-            out.write(usage);
-            return Action::keep;
-        }
         if (op == "start") {
             result = name.empty() ? registry.start() : registry.start(name);
         } else if (op == "stop") {
@@ -33,7 +27,9 @@ struct ServiceCommand {
         } else if ((op == "enable" || op == "disable") && !name.empty()) {
             result = registry.set_enabled(name, op == "enable");
         } else if (op != "status" && !(op == "list" && name.empty())) {
-            out.write(usage);
+            out.write("Usage: service ");
+            out.write(spec.operands.usage);
+            out.write("\n");
             return Action::keep;
         }
 
