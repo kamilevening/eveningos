@@ -9,6 +9,9 @@ int check_commands();
 int check_session();
 int check_history();
 int check_terminal();
+#ifdef EVENINGOS_WITH_CONFIG
+int check_config();
+#endif
 #ifdef EVENINGOS_WITH_VI
 int check_vi();
 #endif
@@ -40,6 +43,9 @@ constexpr Test tests[] = {
     {"session", check_session},
     {"history", check_history},
     {"terminal", check_terminal},
+#ifdef EVENINGOS_WITH_CONFIG
+    {"config", check_config},
+#endif
 #ifdef EVENINGOS_WITH_VI
     {"vi", check_vi},
 #endif

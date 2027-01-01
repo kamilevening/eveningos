@@ -7,7 +7,7 @@ void Editor::draw() {
     auto& out = ctx.terminal;
     auto size = out.size();
     // Keep UART redraws short. Reserve two rows for status and commands.
-    constexpr std::uint16_t text_rows = 8;
+    const std::uint16_t text_rows = ctx.rows ? ctx.rows : 8;
     if (size.rows > text_rows + 2) size.rows = text_rows + 2;
     if (size.rows != screen.rows || size.columns != screen.columns) update = Update::screen;
     screen = size;

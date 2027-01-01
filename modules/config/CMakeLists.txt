@@ -1,0 +1,2 @@
+eveningos_library(eveningos_config include config.cpp)
+target_link_libraries(eveningos_config PUBLIC eveningos_vfs)

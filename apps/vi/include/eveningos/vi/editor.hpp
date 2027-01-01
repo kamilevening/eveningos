@@ -13,6 +13,7 @@ struct Context {
     KeyReader* keys;
     vfs::Vfs& fs;
     Workspace& workspace;
+    std::uint8_t rows = 0; // zero selects the default
 };
 
 void edit(Context&, std::string_view path);

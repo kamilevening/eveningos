@@ -1,5 +1,7 @@
 """Exercise the real Linux executable with separate process lifetimes."""
 import os
+import select
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -19,6 +21,62 @@ class Persistence(unittest.TestCase):
         if expected:
             self.assertEqual(result.stdout, "")  # No console after failed preparation.
         return result.stdout.splitlines()[1:]
+
+    @unittest.skipUnless(os.getenv("TEST_CONFIG"), "Persistent settings disabled")
+    def test_config(self):
+        self.invoke("--format-flash")
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+
+        def session(commands):
+            os.write(master, commands + b"exit\n")
+            return subprocess.run(["./eveningos", "--flash", self.image], stdin=slave,
+                                  capture_output=True, check=True, timeout=6)
+
+        original = session(b"").stdout.splitlines()[-1]
+        changed = session(b"write /flash/eveningos.conf prompt=lab>\nreboot\n")
+        self.assertTrue(changed.stdout.endswith(b"lab> "))
+        self.assertTrue(session(b"").stdout.endswith(b"lab> "))
+        invalid = session(b"write /flash/eveningos.conf vi.rows=999\nreboot\n")
+        self.assertTrue(invalid.stdout.endswith(original))
+        self.assertIn(b"Ignoring /flash/eveningos.conf", invalid.stderr)
+        self.assertEqual(self.invoke("--flash", "cat /flash/eveningos.conf\n"), ["vi.rows=999"])
+
+    @unittest.skipUnless(os.getenv("TEST_CONFIG_VI"), "Requires vi and persistent settings")
+    def test_edit_boot_settings(self):
+        self.invoke("--format-flash")
+        original = subprocess.check_output(["./eveningos"], input=b"exit\n").splitlines()[0]
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+
+        def until(marker):
+            data = b""
+            deadline = time.monotonic() + 5
+            while marker not in data:
+                left = deadline - time.monotonic()
+                self.assertTrue(left > 0 and select.select([master], [], [], left)[0], data[-120:])
+                data += os.read(master, 4096)
+            return data
+
+        with subprocess.Popen(["./eveningos", "--flash", self.image], stdin=slave, stdout=slave) as proc:
+            try:
+                until(original)
+                os.write(master, b"vi /flash/eveningos.conf\ri# test\rprompt=bench>\rvi.rows=4\x1b:wq\rreboot\r")
+                until(b"\nbench> ")
+                os.write(master, b"vi /flash/test\r")
+                self.assertEqual(until(b"New file").count(b"~"), 3)
+                os.write(master, b":q\r")
+                until(b"bench> ")
+                os.write(master, b"rm /flash/eveningos.conf\rreboot\r")
+                until(original)
+                os.write(master, b"echo ready\rexit\r")
+                self.assertNotIn(b"bench> ", until(b"\nready\r\n"))
+                self.assertEqual(proc.wait(timeout=5), 0)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
 
     def test_restart(self):
         self.invoke("--format-flash")

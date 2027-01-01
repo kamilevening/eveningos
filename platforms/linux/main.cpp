@@ -38,6 +38,10 @@ struct Memory {
 };
 
 static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
+    const char* prompt = brand::prompt;
+#ifdef EVENINGOS_WITH_CONFIG
+    if (*host.settings.prompt) prompt = host.settings.prompt;
+#endif
     Shell shell(port);
     if (!register_system(shell) ||
         shell.add(Command::bind<Processes>()) != Registration::ok ||
@@ -51,10 +55,13 @@ static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
 #ifdef EVENINGOS_WITH_VI
     static vi::Workspace workspace;
     vi::Context editor{port, mode == InputMode::raw ? &keys : nullptr, *host.fs, workspace};
+#ifdef EVENINGOS_WITH_CONFIG
+    editor.rows = host.settings.vi_rows;
+#endif
     if (vi::install(shell, editor) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
-    return run_session(shell, port, mode, isatty(STDIN_FILENO) ? brand::prompt : "", history, keys);
+    return run_session(shell, port, mode, isatty(STDIN_FILENO) ? prompt : "", history, keys);
 }
 
 static int failure(RuntimeResult result) {

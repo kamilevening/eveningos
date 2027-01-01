@@ -14,7 +14,12 @@ BANNER = b"EveningOS | ESP32-C3 | type help"
 
 
 def check(proc, vfs, flash, restart):
-    def expect(marker=PROMPT):
+    config = flash and os.getenv("CONFIG", "ON").upper() in ("ON", "1", "YES", "TRUE")
+    prompt = b"board> " if config and restart else PROMPT
+
+    def expect(marker=None):
+        if marker is None:
+            marker = prompt
         deadline = time.monotonic() + 15
         output = bytearray()
         while marker not in output:
@@ -38,7 +43,7 @@ def check(proc, vfs, flash, restart):
         response = expect()
         # Silent commands should only produce the UART echo and next prompt.
         if result is None:
-            if response != line.rstrip(b"\r\n") + b"\n" + PROMPT:
+            if response != line.rstrip(b"\r\n") + b"\n" + prompt:
                 raise SystemExit(f"Unexpected output for {line!r}: {response!r}")
         elif result not in response or BANNER in response:
             raise SystemExit(f"Unexpected response to {line!r}")
@@ -56,6 +61,18 @@ def check(proc, vfs, flash, restart):
         command(b"cat /data/temporary\r", b"vfs: not found")
         command(b"rm /flash/log/after\r")
         command(b"rm /flash/log\r")
+        if config:
+            command(b"write /flash/eveningos.conf vi.rows=3\r")
+            prompt = PROMPT
+            send(b"reboot\r")
+            expect()
+            if editor:
+                send(b"vi " + target + b"\r")
+                if expect(b"-- NORMAL --").count(b"~") != 2:
+                    raise SystemExit("Configured vi viewport missing")
+                send(b":q\r")
+                expect()
+            command(b"rm /flash/eveningos.conf\r")
         send(b"exit\r")
         expect(b"EveningOS: stopped")
         return
@@ -73,7 +90,7 @@ def check(proc, vfs, flash, restart):
     else:
         command(up + b"echo disabled\r", b"\ndisabled\n")
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.10-dev")
+    command(b"version\n", b"EveningOS 0.5.11-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -146,6 +163,9 @@ def check(proc, vfs, flash, restart):
     second = command(b"uptime\r", b" ms\n")
     if int(re.search(rb"(\d+) ms", second)[1]) <= int(re.search(rb"(\d+) ms", first)[1]):
         raise SystemExit("Clock stalled")
+    if config:
+        command(b"write /flash/eveningos.conf prompt=board>\r")
+        prompt = b"board> "
     send(b"reboot\r")
     boot = expect()
     if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:

@@ -31,6 +31,10 @@ public:
 };
 
 Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
+    const char* prompt = brand::prompt;
+#ifdef EVENINGOS_WITH_CONFIG
+    if (*board.settings.prompt) prompt = board.settings.prompt;
+#endif
     Shell shell(port);
     if (!register_system(shell)) return Session::setup_error;
 #ifdef EVENINGOS_WITH_VFS
@@ -42,10 +46,13 @@ Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
 #ifdef EVENINGOS_WITH_VI
     static vi::Workspace workspace;
     vi::Context editor{port, mode == InputMode::raw ? &keys : nullptr, *board.fs, workspace};
+#ifdef EVENINGOS_WITH_CONFIG
+    editor.rows = board.settings.vi_rows;
+#endif
     if (vi::install(shell, editor) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
-    return run_session(shell, port, mode, brand::prompt, history, keys);
+    return run_session(shell, port, mode, prompt, history, keys);
 }
 }
 

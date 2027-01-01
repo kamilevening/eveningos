@@ -1,5 +1,9 @@
 #pragma once
 #include <eveningos/runtime.hpp>
+#ifdef EVENINGOS_WITH_CONFIG
+#include <eveningos/config.hpp>
+#include <cstdio>
+#endif
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/vfs.hpp>
 #include <optional>
@@ -32,6 +36,9 @@ struct Host final : RuntimeHooks {
     std::optional<vfs::LittleVolume> disk;
 #endif
     std::optional<vfs::Vfs> fs;
+#ifdef EVENINGOS_WITH_CONFIG
+    config::Settings settings;
+#endif
 
     bool prepare() override {
         fs.emplace();
@@ -50,6 +57,10 @@ struct Host final : RuntimeHooks {
 #endif
 #ifdef EVENINGOS_PROCFS
         if (fs->mount("proc", proc) != vfs::Error::ok) return false;
+#endif
+#ifdef EVENINGOS_WITH_CONFIG
+        if (config::load(*fs, settings) != vfs::Error::ok)
+            std::fputs("Ignoring /flash/eveningos.conf, using defaults\n", stderr);
 #endif
         return true;
     }

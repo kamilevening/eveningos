@@ -1,5 +1,8 @@
 #pragma once
 #include <eveningos/runtime.hpp>
+#ifdef EVENINGOS_WITH_CONFIG
+#include <eveningos/config.hpp>
+#endif
 #include "driver/uart.h"
 #include "esp_system.h"
 #ifdef EVENINGOS_WITH_VFS
@@ -23,6 +26,9 @@ struct Board final : RuntimeHooks {
     std::optional<vfs::LittleVolume> disk;
 #endif
     std::optional<vfs::Vfs> fs;
+#ifdef EVENINGOS_WITH_CONFIG
+    config::Settings settings;
+#endif
 #endif
 
     bool prepare() override {
@@ -37,6 +43,10 @@ struct Board final : RuntimeHooks {
             return false;
         }
 #endif
+#endif
+#ifdef EVENINGOS_WITH_CONFIG
+        if (config::load(*fs, settings) != vfs::Error::ok)
+            std::puts("Ignoring /flash/eveningos.conf, using defaults");
 #endif
         return true;
     }
