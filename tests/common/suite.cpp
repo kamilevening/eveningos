@@ -21,6 +21,7 @@ int check_service_diamond();
 int check_backend_contract();
 int check_power_loss();
 int check_copy_tree();
+int check_layout();
 int check_vfs(int, const char**);
 int check_littlefs(int, const char**);
 int check_ownership(int, const char**);
@@ -54,6 +55,7 @@ constexpr Test tests[] = {
 #endif
     {"backend_contract", check_backend_contract},
     {"copy_tree", check_copy_tree},
+    {"layout", check_layout},
     {"vfs", [] { return scenario(check_vfs); }},
     {"ramfs_model", [] { return scenario(check_vfs, "model"); }},
     {"ramfs_ownership", [] { return scenario(check_ownership, "ram", "ownership"); }},

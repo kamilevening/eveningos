@@ -10,5 +10,6 @@ struct Settings {
 };
 
 // Reset on every boot. Missing files are normal. Reject a bad file as a unit.
-vfs::Error load(vfs::Vfs&, Settings&, vfs::View path = "/flash/eveningos.conf");
+vfs::Error load(vfs::Vfs&, Settings&);
+vfs::Error load(vfs::Vfs&, Settings&, vfs::View path);
 }

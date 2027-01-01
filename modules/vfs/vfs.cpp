@@ -1,4 +1,4 @@
-#include <eveningos/vfs/vfs.hpp>
+#include <eveningos/vfs/layout.hpp>
 #include <algorithm>
 
 namespace evening::vfs {
@@ -44,7 +44,20 @@ Vfs::~Vfs() {
         if (m.volume) m.volume->claimed = false;
 }
 
+Error Vfs::rollback(Error reason) {
+    // Only used during installation on an initially empty VFS.
+    for (auto& m : mounts) {
+        if (m.volume) m.volume->claimed = false;
+        m = {};
+    }
+    return reason;
+}
+
 Error Vfs::mount(View name, Volume& volume) {
+    if (layout) {
+        if (name == "data" || name == "flash") return Error::exists;
+        for (auto root : Layout::roots) if (name == root) return Error::exists;
+    }
     if (!valid(name)) return Error::invalid;
     if (name.size() >= mounts.front().name.size()) return Error::too_long;
     for (auto& m : mounts) {
@@ -96,9 +109,8 @@ Error Vfs::resolve(View path, Path& result) const {
     }
     result.size = n;
     if (n == 1) return Error::ok;
-    const auto full = result.full();
-    const auto slash = full.find('/', 1);
-    const auto name = full.substr(1, slash-1);
+    if (layout && layout->route(result)) return Error::ok;
+    const auto name = result.full().substr(1, result.full().find('/', 1) - 1);
     for (const auto& m : mounts) {
         if (m.volume && name == m.name.data()) {
             result.volume = m.volume;
@@ -114,6 +126,10 @@ bool Vfs::busy(View full) const {
            (length == full.size() || current[full.size()] == '/');
 }
 
+Error Vfs::prepare_parent(const Path& path) {
+    return path.pending ? layout->prepare(path) : Error::ok;
+}
+
 Error Vfs::access(Op op, View path, View data, Output out) {
     Path p;
     const auto resolved = resolve(path, p);
@@ -123,6 +139,10 @@ Error Vfs::access(Op op, View path, View data, Output out) {
     if (!p.volume) {
         if (op == Op::directory) length = 1;
         else if (op == Op::list) {
+            if (layout) {
+                layout->list(*this, out);
+                return Error::ok;
+            }
             for (const auto& m : mounts) {
                 if (!m.volume) break;
                 if (!out.entry(m.name.data(), true)) break;
@@ -130,14 +150,19 @@ Error Vfs::access(Op op, View path, View data, Output out) {
         } else return op == Op::read ? Error::is_dir : Error::read_only;
         return Error::ok;
     }
-    if (p.relative().empty() && op != Op::list && op != Op::directory)
+    if (p.root() && op != Op::list && op != Op::directory)
         return op == Op::read ? Error::is_dir : Error::read_only;
     if (op == Op::read && locked(p.full(), true)) return Error::busy;
     if ((op == Op::remove || op == Op::write || op == Op::touch) && locked(p.full()))
         return Error::busy;
     if (op == Op::remove && busy(p.full())) return Error::busy;
     if (p.directory_only && op == Op::read) return Error::is_dir;
-    const auto result = p.volume->access(op, p.relative(), data, out);
+    if (op == Op::mkdir || op == Op::touch || op == Op::write) {
+        const auto rc = prepare_parent(p);
+        if (rc != Error::ok) return rc;
+    }
+    const auto result = p.pending && p.root() ? Error::ok
+                                              : p.volume->access(op, p.relative(), data, out);
     if (op == Op::directory && result == Error::ok) {
         current = p.buffer;
         length = p.size;
@@ -149,7 +174,7 @@ Error Vfs::move(View source, View destination) {
     Path from, to;
     auto error = resolve(source, from);
     if (error != Error::ok) return error;
-    if (from.relative().empty()) return Error::read_only;
+    if (from.root()) return Error::read_only;
     if (busy(from.full()) || locked(from.full())) return Error::busy;
     error = resolve(destination, to);
     if (error != Error::ok) return error;
@@ -163,31 +188,40 @@ Error Vfs::move(View source, View destination) {
     error = Vfs::destination(from, to);
     if (error != Error::ok) return error;
     // Keep every descendant reachable after a directory move.
-    return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
+    return volume.rename(from.relative(), to.relative(), max_path - to.prefix);
 }
 
 Error Vfs::destination(const Path& from, Path& to) {
     if (from.full() == to.full()) return Error::exists;
-    auto error = to.volume->access(Op::directory, to.relative(), {}, {});
+    auto error = to.pending && to.root() ? Error::ok
+                                         : to.volume->access(Op::directory, to.relative(), {}, {});
     if (error == Error::ok) {
         const auto base = from.full().substr(from.full().rfind('/') + 1);
         if (to.size + 1 + base.size() > max_path) return Error::too_long;
         to.buffer[to.size++] = '/';
         std::copy(base.begin(), base.end(), to.buffer.begin() + to.size);
         to.size += base.size();
+        // Appending a basename to a legacy mount may select a projected root.
+        if (layout) {
+            Path expanded;
+            error = resolve(to.full(), expanded);
+            if (error != Error::ok) return error;
+            if (expanded.root()) return Error::exists;
+            to = expanded;
+        }
     } else if (error == Error::not_dir) {
         return Error::exists;
     } else if (error != Error::missing || to.directory_only) {
         return error;
     }
-    return Error::ok;
+    return prepare_parent(to);
 }
 
 Error Vfs::copy(View source, View target) {
     Path from, to;
     auto rc = resolve(source, from);
     if (rc != Error::ok) return rc;
-    if (from.directory_only || from.relative().empty()) return Error::is_dir;
+    if (from.directory_only || from.root()) return Error::is_dir;
     if (locked(from.full(), true)) return Error::busy;
     rc = from.volume->access(Op::directory, from.relative(), {}, {});
     if (rc == Error::ok) return Error::is_dir;
@@ -205,7 +239,7 @@ Error Vfs::remove_tree(View path) {
     Path p;
     auto rc = resolve(path, p);
     if (rc != Error::ok) return rc;
-    if (!p.volume || p.relative().empty()) return Error::read_only;
+    if (!p.volume || p.root()) return Error::read_only;
     if (p.directory_only) return Error::invalid;
     if (busy(p.full()) || locked(p.full())) return Error::busy;
 
@@ -246,9 +280,11 @@ Error Vfs::replace(View path, View bytes) {
     Path p;
     const auto result = resolve(path, p);
     if (result != Error::ok) return result;
-    if (!p.volume || p.relative().empty()) return Error::read_only;
+    if (!p.volume || p.root()) return Error::read_only;
     if (p.directory_only) return Error::invalid;
     if (locked(p.full()) || busy(p.full())) return Error::busy;
+    const auto rc = prepare_parent(p);
+    if (rc != Error::ok) return rc;
     return p.volume->replace(p.relative(), bytes);
 }
 }

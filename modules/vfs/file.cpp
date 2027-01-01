@@ -25,12 +25,16 @@ File Vfs::open(View name, Mode mode) {
     Path p;
     const auto rc = resolve(name, p);
     if (rc != Error::ok) return File(rc);
-    if (p.directory_only || p.relative().empty()) return File(Error::is_dir);
+    if (p.directory_only || p.root()) return File(Error::is_dir);
     if (locked(p.full())) return File(Error::busy);
     // Find capacity before begin(): the backend may create or truncate a
     // file. Publish the slot only after the backend returns a live stream.
     for (auto& file : files) {
         if (file.stream.owner) continue;
+        if (mode == Mode::truncate || mode == Mode::append) {
+            const auto ready = prepare_parent(p);
+            if (ready != Error::ok) return File(ready);
+        }
         Stream stream{};
         stream.mode = mode;
         const auto result = p.volume->begin(stream, p.relative());

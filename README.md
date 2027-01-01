@@ -1,4 +1,4 @@
-# EveningOS 0.5.14-dev · Linux and FreeRTOS
+# EveningOS 0.5.15-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -58,7 +58,7 @@ Run `make run` and enter these commands.
 ls
 cat /proc/version
 cat /proc/uptime_ms
-cd /data
+cd /tmp
 mkdir logs
 cd logs
 pwd
@@ -74,11 +74,13 @@ rm archive/status.txt
 rm archive
 ```
 
-- `/data` uses RAM. Files survive a logical reboot, which resets the working directory to root. Exiting the process discards files on this mount.
-- `/flash` uses LittleFS when launched with `--flash IMAGE`.
+- `/bin` holds scripts, `/etc` holds configuration and `/var` holds application data. They share LittleFS when mounted, otherwise RAM. Empty roots allocate no flash blocks.
+- `/tmp` uses RAM. `/data` remains an alias. Linux keeps RAM files across a logical reboot until the process exits. An ESP32-C3 reset clears RAM.
+- `/dev/null` discards writes and reads as empty. `/flash` still accesses legacy files. A legacy file named `bin`, `etc` or `var` blocks the matching root until renamed and rebooted.
+- Boot settings use `/etc/eveningos.conf` when enabled. Only a missing file triggers fallback to `/flash/eveningos.conf`.
 - `/proc` generates read-only values when read. The uptime unit is milliseconds.
 - `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining text on that line. Use `write FILE ""` to empty it. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
-- Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards, quoting or redirection.
+- Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards or redirection.
 
 ### File operations
 
@@ -153,8 +155,8 @@ outside the build directory and run the first command once.
 
 ```sh
 ./build/eveningos --format-flash eveningos.img
-printf 'write /flash/message hello\nexit\n' | ./build/eveningos --flash eveningos.img
-printf 'cat /flash/message\n' | ./build/eveningos --flash eveningos.img
+printf 'write /var/message hello\nexit\n' | ./build/eveningos --flash eveningos.img
+printf 'cat /var/message\n' | ./build/eveningos --flash eveningos.img
 ```
 
 The second process prints `hello`. For interactive use, run

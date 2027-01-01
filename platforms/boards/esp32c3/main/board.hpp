@@ -8,6 +8,7 @@
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/ram/volume.hpp>
 #include <optional>
+#include <eveningos/vfs/layout.hpp>
 #endif
 
 #ifdef EVENINGOS_FLASH
@@ -24,11 +25,12 @@ struct Board final : RuntimeHooks {
 
     static constexpr auto uart = UART_NUM_0;
 #ifdef EVENINGOS_WITH_VFS
-    vfs::RamVolume<> data;
+    vfs::RamVolume<12, 256, true> data;
 #ifdef EVENINGOS_FLASH
     storage::Partition partition;
     std::optional<vfs::LittleVolume> disk;
 #endif
+    vfs::Layout layout;
     std::optional<vfs::Vfs> fs;
 #ifdef EVENINGOS_WITH_CONFIG
     config::Settings settings;
@@ -40,17 +42,19 @@ struct Board final : RuntimeHooks {
         if (uart_driver_install(uart, 256, 0, 0, nullptr, 0) != ESP_OK) return false;
         installed = true;
 #ifdef EVENINGOS_WITH_VFS
-        if (fs.emplace().mount("data", data) != vfs::Error::ok) return false;
+        vfs::Volume* persistent = nullptr;
 #ifdef EVENINGOS_FLASH
         if (!mount_flash()) {
             std::puts("EveningOS: cannot mount /flash");
             return false;
         }
+        persistent = &*disk;
 #endif
+        if (layout.install(fs.emplace(), &data, persistent) != vfs::Error::ok) return false;
 #endif
 #ifdef EVENINGOS_WITH_CONFIG
         if (config::load(*fs, settings) != vfs::Error::ok)
-            std::puts("Ignoring /flash/eveningos.conf, using defaults");
+            std::puts("Ignoring invalid boot configuration, using defaults");
 #endif
         return true;
     }
@@ -81,7 +85,7 @@ private:
             if (!partition.erased() || volume.format(partition) != vfs::Error::ok ||
                 volume.mount(partition) != vfs::Error::ok) return false;
         }
-        return fs->mount("flash", volume) == vfs::Error::ok;
+        return true;
     }
 #endif
 };

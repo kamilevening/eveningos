@@ -45,11 +45,11 @@ bool parse(View input, Settings& next) {
 }
 }
 
-vfs::Error load(vfs::Vfs& fs, Settings& settings, vfs::View path) {
+static vfs::Error read_settings(vfs::Vfs& fs, Settings& settings, vfs::View path) {
     using vfs::Error;
     settings = {};
     auto file = fs.open(path);
-    if (!file) return file.open_error() == Error::missing ? Error::ok : file.open_error();
+    if (!file) return file.open_error();
     // Bound both stack use and boot-time I/O, even for a very large file.
     char bytes[256];
     const auto size = file.size();
@@ -65,5 +65,16 @@ vfs::Error load(vfs::Vfs& fs, Settings& settings, vfs::View path) {
     if (!parse({bytes, size}, next)) return Error::invalid;
     settings = next;
     return Error::ok;
+}
+
+vfs::Error load(vfs::Vfs& fs, Settings& settings, vfs::View path) {
+    const auto rc = read_settings(fs, settings, path);
+    return rc == vfs::Error::missing ? vfs::Error::ok : rc;
+}
+
+vfs::Error load(vfs::Vfs& fs, Settings& settings) {
+    const auto rc = read_settings(fs, settings, "/etc/eveningos.conf");
+    if (rc != vfs::Error::missing) return rc;
+    return load(fs, settings, "/flash/eveningos.conf");
 }
 }

@@ -65,6 +65,7 @@ def check(proc, vfs, flash, restart):
     editor = vfs and os.getenv("VI", "ON").upper() in ("ON", "1", "YES", "TRUE")
     target = b"/flash/vi.txt" if flash else b"/data/vi.txt"
     if restart:
+        command(b"cat /bin/status\r", b"\nonline\n")
         command(b"cat /flash/copied\r", b"\nhello world\n")
         if editor:
             command(b"cat " + target + b"\r", b"\na\n")
@@ -76,7 +77,7 @@ def check(proc, vfs, flash, restart):
         command(b"rm /flash/log/after\r")
         command(b"rm /flash/log\r")
         if config:
-            command(b"write /flash/eveningos.conf vi.rows=3\r")
+            command(b"write /etc/eveningos.conf vi.rows=3\r")
             prompt = PROMPT
             send(b"reboot\r")
             transition(prompt)
@@ -86,7 +87,7 @@ def check(proc, vfs, flash, restart):
                     raise SystemExit("Configured vi viewport missing")
                 send(b":q\r")
                 expect()
-            command(b"rm /flash/eveningos.conf\r")
+            command(b"rm /etc/eveningos.conf\r")
         send(b"exit\r")
         transition(b"EveningOS: stopped")
         return
@@ -112,7 +113,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.14-dev")
+    command(b"version\n", b"EveningOS 0.5.15-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -130,10 +131,16 @@ def check(proc, vfs, flash, restart):
     if vfs:
         if b"pwd - " not in help_text:
             raise SystemExit("Missing VFS commands")
-        command(b"ls\r", b"\ndata/\nflash/\n" if flash else b"\ndata/\n" + PROMPT)
+        command(b"ls\r", b"\nbin/\netc/\nvar/\ntmp/\ndev/\n" + prompt)
         command(b"mkdir /data/docs\r")
+        command(b"ls /dev\r", b"\nnull\n")
+        command(b"write /dev/null discarded\r")
+        command(b"write /var/status online\r")
+        command(b"cp /var/status /bin\r")
+        command(b"cat /bin/status\r", b"\nonline\n")
+        command(b"rm -r /etc\r", b"vfs: read only")
         command(b"cd /data/docs\r")
-        command(b"pwd\r", b"\n/data/docs\n")
+        command(b"pwd\r", b"\n/tmp/docs\n")
         command(b"write a 'first  value'\r")
         command(b"write a \"oops\r", b"Unclosed quote.")
         command(b"cat a\r", b"\nfirst  value\n")
@@ -143,7 +150,7 @@ def check(proc, vfs, flash, restart):
         command(b"touch b\r")
         command(b"cat ../docs/./b\r", b"\nhello world\n")
         command(b"cd b\r", b"vfs: not a directory")
-        command(b"pwd\r", b"\n/data/docs\n")
+        command(b"pwd\r", b"\n/tmp/docs\n")
         command(b"mkdir child\r")
         command(b"mkdir child\r", b"vfs: already exists")
         command(b"cat child\r", b"vfs: is a directory")
@@ -202,7 +209,7 @@ def check(proc, vfs, flash, restart):
     if int(re.search(rb"(\d+) ms", second)[1]) <= int(re.search(rb"(\d+) ms", first)[1]):
         raise SystemExit("Clock stalled")
     if config:
-        command(b"write /flash/eveningos.conf prompt=board>\r")
+        command(b"write /etc/eveningos.conf prompt=board>\r")
         prompt = b"board> "
     send(b"reboot\r")
     boot = transition(prompt)
@@ -212,8 +219,9 @@ def check(proc, vfs, flash, restart):
     command(up + b"echo fresh\r", b"\nfresh\n")
     if vfs:
         command(b"pwd\r", b"\n/\n")
-        command(b"ls\r", b"\ndata/\nflash/\n" if flash else b"\ndata/\n" + PROMPT)
+        command(b"ls\r", b"\nbin/\netc/\nvar/\ntmp/\ndev/\n" + prompt)
         command(b"cat /data/docs/b\r", b"vfs: not found")
+        command(b"cat /var/status\r", b"\nonline\n" if flash else b"vfs: not found")
     if flash:
         command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
         command(b"cat /flash/copied\r", b"\nhello world\n")

@@ -6,6 +6,7 @@ namespace evening::vfs {
 #ifndef EVENINGOS_OPEN_FILES
 #define EVENINGOS_OPEN_FILES 4
 #endif
+class Layout;
 class Vfs {
 public:
     Vfs() = default;
@@ -38,16 +39,22 @@ public:
     [[nodiscard]] Error mkdir(View path) { return access(Op::mkdir, path, {}, {}); }
     [[nodiscard]] Error remove(View path) { return access(Op::remove, path, {}, {}); }
 private:
+    friend class Layout;
+    Error rollback(Error reason);
+    Layout* layout = nullptr;
     struct Path {
         std::array<char, max_path> buffer{};
         std::size_t size = 0;
         std::size_t prefix = 0;
         Volume* volume = nullptr;
         bool directory_only = false;
+        unsigned char pending = 0;
         View full() const { return {buffer.data(), size}; }
+        bool root() const { return size == 1 || full().find('/', 1) == View::npos; }
         View relative() const { return size > prefix ? full().substr(prefix) : View{}; }
     };
-    static Error destination(const Path& from, Path& to);
+    Error prepare_parent(const Path&);
+    Error destination(const Path& from, Path& to);
     Error resolve(View path, Path& result) const;
     bool busy(View full) const;
     struct Slot {

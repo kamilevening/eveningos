@@ -52,7 +52,7 @@ class Storage(unittest.TestCase):
                           "vfs: not found", "vfs: read only", "vfs: not found"])
 
     def test_destination_length_after_appending_name(self):
-        directory = "d"*73
+        directory = "d"*74
         self.assertEqual(session("cd data", "mkdir "+directory, "write f abc",
                                  "mv f "+directory, "cat f", "ls "+directory),
                          ["vfs: path too long", "abc"])
@@ -82,7 +82,7 @@ class Storage(unittest.TestCase):
         self.assertEqual(session("cd data", "mkdir dir", "touch dir", "write dir text",
                                  "cat dir", "touch f", "ls f", "cd f", "mkdir f", "pwd"),
                          ["vfs: is a directory"]*3 + ["vfs: not a directory"]*2 +
-                         ["vfs: already exists", "/data"])
+                         ["vfs: already exists", "/tmp"])
 
     def test_file_rename_into_directory(self):
         self.assertEqual(session("cd data", "write a hello", "mkdir dest", "mv a b",
@@ -124,7 +124,7 @@ class Storage(unittest.TestCase):
     def test_busy_directories(self):
         self.assertEqual(session("cd data", "mkdir d", "mkdir d/sub", "cd d/sub",
                                  "mv /data/d /data/e", "mv . ../renamed", "rm /data/d", "pwd"),
-                         ["vfs: path in use"]*3 + ["/data/d/sub"])
+                         ["vfs: path in use"]*3 + ["/tmp/d/sub"])
 
     def test_readonly_and_cross_mount(self):
         self.assertEqual(session("touch /proc/x", "mv /proc/version /proc/x", "touch /data/f",
@@ -134,13 +134,13 @@ class Storage(unittest.TestCase):
                          ["vfs: read only"]*2 + ["f"])
 
     def test_tree_length_preflight(self):
-        key = "x"*70
+        key = "x"*71
         self.assertEqual(session("cd data", "mkdir a", "write a/f good", "touch a/"+key,
                                  "mv a longer", "cat a/f", "ls a", "ls longer"),
                          ["vfs: path too long", "good", "f", key, "vfs: not found"])
 
     def test_exact_path_limit(self):
-        key = "x"*74
+        key = "x"*75
         self.assertEqual(session("cd data", "touch "+key, "touch "+key+"z",
                                  "mv "+key+" ok", "ls"), ["vfs: path too long", "ok"])
 
@@ -165,7 +165,7 @@ class Storage(unittest.TestCase):
         self.assertEqual(session("ls", "cd data", "mkdir config", "ls", "cd config",
                                  "write settings mode  2", "cat ../config/settings", "pwd",
                                  "rm settings", "cd ..", "rm config", "ls"),
-                         ["data/", "proc/", "config/", "mode  2", "/data/config"])
+                         ["bin/", "etc/", "var/", "tmp/", "dev/", "proc/", "config/", "mode  2", "/tmp/config"])
 
     def test_mounts(self):
         self.assertEqual(session("write /proc/version bad", "mkdir /proc/abc", "rm /data",
@@ -189,7 +189,7 @@ class Storage(unittest.TestCase):
         self.assertEqual(session("cd data", "mkdir d", "write d/x first", "write d/x",
                                  "cat d/x", "rm d", "cd d", "rm /data/d", "cd x", "pwd"),
                          ["Usage: write PATH TEXT", "first", "vfs: directory not empty",
-                          "vfs: path in use", "vfs: not a directory", "/data/d"])
+                          "vfs: path in use", "vfs: not a directory", "/tmp/d"])
 
 
 if __name__ == "__main__":

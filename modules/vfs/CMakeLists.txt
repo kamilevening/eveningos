@@ -4,7 +4,7 @@ if(NOT EVENINGOS_OPEN_FILES MATCHES "^[1-9][0-9]*$")
 endif()
 
 # Only the adapter publishes this module's commands.hpp.
-eveningos_library(eveningos_vfs "${PROJECT_SOURCE_DIR}/include" vfs.cpp file.cpp)
+eveningos_library(eveningos_vfs "${PROJECT_SOURCE_DIR}/include" vfs.cpp file.cpp layout.cpp)
 target_compile_definitions(eveningos_vfs PUBLIC EVENINGOS_OPEN_FILES=${EVENINGOS_OPEN_FILES})
 
 if(TARGET eveningos_shell)

@@ -14,6 +14,21 @@ class Persistence(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.image = Path(tmp.name) / "disk.img"
 
+
+    def test_layout_is_lazy_and_persistent(self):
+        self.invoke("--format-flash")
+        before = self.image.read_bytes()
+        self.assertEqual(self.invoke("--flash", "ls /bin\nls /etc\nls /var\ncd /etc\npwd\n"),
+                         ["/etc"])
+        self.assertEqual(before, self.image.read_bytes())
+        self.assertEqual(self.invoke("--flash", "write /var/log first\ncp /var/log /bin\n"
+                                     "write /etc/name board\ncd /flash/var\npwd\nrm -r /flash/var\n"),
+                         ["/var", "vfs: read only"])
+        self.assertEqual(self.invoke("--flash", "cat /bin/log\ncat /var/log\ncat /etc/name\n"
+                                     "cat /flash/etc/name\nls /dev\nwrite /dev/null ignored\n"),
+                         ["first", "first", "board", "board", "null"])
+
+
     def invoke(self, option, commands="", expected=0):
         result = subprocess.run(["./eveningos", option, self.image], input=commands,
                                 capture_output=True, text=True, timeout=5)
@@ -38,9 +53,13 @@ class Persistence(unittest.TestCase):
         changed = session(b"write /flash/eveningos.conf prompt=lab>\nreboot\n")
         self.assertTrue(changed.stdout.endswith(b"lab> "))
         self.assertTrue(session(b"").stdout.endswith(b"lab> "))
+        # A bad new file must not silently re-enable stale legacy settings.
+        self.assertTrue(session(b"write /etc/eveningos.conf prompt=new>\nreboot\n").stdout.endswith(b"new> "))
+        self.assertTrue(session(b"write /etc/eveningos.conf vi.rows=999\nreboot\n").stdout.endswith(original))
+        self.assertTrue(session(b"rm /etc/eveningos.conf\nreboot\n").stdout.endswith(b"lab> "))
         invalid = session(b"write /flash/eveningos.conf vi.rows=999\nreboot\n")
         self.assertTrue(invalid.stdout.endswith(original))
-        self.assertIn(b"Ignoring /flash/eveningos.conf", invalid.stderr)
+        self.assertIn(b"Ignoring invalid boot configuration", invalid.stderr)
         self.assertEqual(self.invoke("--flash", "cat /flash/eveningos.conf\n"), ["vi.rows=999"])
 
     @unittest.skipUnless(os.getenv("TEST_CONFIG_VI"), "Requires vi and persistent settings")
@@ -65,13 +84,13 @@ class Persistence(unittest.TestCase):
         with subprocess.Popen(["./eveningos", "--flash", self.image], stdin=slave, stdout=slave) as proc:
             try:
                 until(original)
-                os.write(master, b"vi /flash/eveningos.conf\ri# test\rprompt=bench>\rvi.rows=4\x1b:wq\rreboot\r")
+                os.write(master, b"vi /etc/eveningos.conf\ri# test\rprompt=bench>\rvi.rows=4\x1b:wq\rreboot\r")
                 until(b"\nbench> ")
                 os.write(master, b"vi /flash/test\r")
                 self.assertEqual(until(b"New file").count(b"~"), 3)
                 os.write(master, b":q\r")
                 until(b"bench> ")
-                os.write(master, b"rm /flash/eveningos.conf\rreboot\r")
+                os.write(master, b"rm /etc/eveningos.conf\rreboot\r")
                 until(original)
                 os.write(master, b"echo ready\rexit\r")
                 self.assertNotIn(b"bench> ", until(b"\nready\r\n"))
@@ -84,7 +103,7 @@ class Persistence(unittest.TestCase):
 
     def test_restart(self):
         self.invoke("--format-flash")
-        volatile = "write /data/test volatile\n" if "data/" in self.invoke("--flash", "ls\n") else ""
+        volatile = "write /data/test volatile\n" if "tmp/" in self.invoke("--flash", "ls\n") else ""
         self.assertEqual(self.invoke("--flash", "mkdir /flash/log\nwrite /flash/log/test saved\n"
                                      + volatile + "exit\n"), [])
         before = self.image.read_bytes()

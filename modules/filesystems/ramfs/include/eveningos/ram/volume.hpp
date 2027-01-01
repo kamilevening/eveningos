@@ -4,7 +4,7 @@
 #include <cstring>
 
 namespace evening::vfs {
-template<std::size_t Nodes = 12, std::size_t Bytes = 256>
+template<std::size_t Nodes = 12, std::size_t Bytes = 256, bool VirtualRoots = false>
 class RamVolume final : public Volume {
     struct Node {
         std::array<char, Vfs::max_path> key{};
@@ -28,7 +28,7 @@ class RamVolume final : public Volume {
     }
     Error check_parent(View path) {
         const auto dir = parent(path);
-        if (dir.empty()) return Error::ok;
+        if (dir.empty() || (VirtualRoots && parent(dir).empty())) return Error::ok;
         auto* entry = find(dir);
         if (!entry) return Error::missing;
         return entry->directory ? Error::ok : Error::not_dir;
@@ -133,7 +133,9 @@ class RamVolume final : public Volume {
             }
             return Error::ok;
         }
-        if (!node && !path.empty()) return Error::missing;
+        // Projected top-level directories need no RAM file slots.
+        if (!node && !path.empty() && !(VirtualRoots && parent(path).empty() &&
+            (op == Op::directory || op == Op::list))) return Error::missing;
         if (op == Op::read) {
             if (!node || node->directory) return Error::is_dir;
             if (node->size) out({node->bytes.data(), node->size});
