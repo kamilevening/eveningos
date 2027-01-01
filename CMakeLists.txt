@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.5.13 LANGUAGES CXX)
+project(EveningOS VERSION 0.5.14 LANGUAGES CXX)
 # Some SDKs wrap project() and leave PROJECT_IS_TOP_LEVEL set in subprojects.
 set(EVENINGOS_STANDALONE OFF)
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
@@ -244,6 +244,12 @@ if(TARGET eveningos_littlefs)
   add_executable(flash_checks tests/flash.cpp)
   target_link_libraries(flash_checks PRIVATE eveningos_littlefs)
   add_test(NAME flash COMMAND flash_checks)
+endif()
+
+if(TARGET eveningos_ramfs AND TARGET eveningos_littlefs)
+  add_executable(copy_tree_checks tests/copy_tree.cpp)
+  target_link_libraries(copy_tree_checks PRIVATE eveningos_ramfs eveningos_littlefs)
+  add_test(NAME copy_tree COMMAND copy_tree_checks)
 endif()
 
 if(TARGET eveningos_ramfs OR TARGET eveningos_littlefs)

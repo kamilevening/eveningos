@@ -125,8 +125,7 @@ Error Vfs::access(Op op, View path, View data, Output out) {
         else if (op == Op::list) {
             for (const auto& m : mounts) {
                 if (!m.volume) break;
-                out(m.name.data());
-                out("/\n");
+                if (!out.entry(m.name.data(), true)) break;
             }
         } else return op == Op::read ? Error::is_dir : Error::read_only;
         return Error::ok;
@@ -161,8 +160,15 @@ Error Vfs::move(View source, View destination) {
         error = volume.access(Op::directory, from.relative(), {}, {});
         if (error != Error::ok) return error;
     }
+    error = Vfs::destination(from, to);
+    if (error != Error::ok) return error;
+    // Keep every descendant reachable after a directory move.
+    return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
+}
+
+Error Vfs::destination(const Path& from, Path& to) {
     if (from.full() == to.full()) return Error::exists;
-    error = volume.access(Op::directory, to.relative(), {}, {});
+    auto error = to.volume->access(Op::directory, to.relative(), {}, {});
     if (error == Error::ok) {
         const auto base = from.full().substr(from.full().rfind('/') + 1);
         if (to.size + 1 + base.size() > max_path) return Error::too_long;
@@ -174,9 +180,64 @@ Error Vfs::move(View source, View destination) {
     } else if (error != Error::missing || to.directory_only) {
         return error;
     }
-    // The backend sees relative names. Reserve the mount prefix so every
-    // descendant of a moved directory remains reachable through the VFS.
-    return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
+    return Error::ok;
+}
+
+Error Vfs::copy(View source, View target) {
+    Path from, to;
+    auto rc = resolve(source, from);
+    if (rc != Error::ok) return rc;
+    if (from.directory_only || from.relative().empty()) return Error::is_dir;
+    if (locked(from.full(), true)) return Error::busy;
+    rc = from.volume->access(Op::directory, from.relative(), {}, {});
+    if (rc == Error::ok) return Error::is_dir;
+    if (rc != Error::not_dir) return rc;
+    rc = resolve(target, to);
+    if (rc != Error::ok) return rc;
+    if (!to.volume) return Error::read_only;
+    rc = destination(from, to);
+    if (rc != Error::ok) return rc;
+    if (locked(to.full())) return Error::busy;
+    return to.volume->create_from(to.relative(), {*from.volume, from.relative()});
+}
+
+Error Vfs::remove_tree(View path) {
+    Path p;
+    auto rc = resolve(path, p);
+    if (rc != Error::ok) return rc;
+    if (!p.volume || p.relative().empty()) return Error::read_only;
+    if (p.directory_only) return Error::invalid;
+    if (busy(p.full()) || locked(p.full())) return Error::busy;
+
+    // After each removal reopen the parent. No live directory cursor spans
+    // a mutation and the stack bound is independent of directory depth.
+    const auto root = p.size;
+    while (true) {
+        rc = p.volume->access(Op::remove, p.relative(), {}, {});
+        if (rc == Error::ok) {
+            if (p.size == root) return Error::ok;
+            p.size = p.full().rfind('/');
+            continue;
+        }
+        if (rc != Error::not_empty) return rc;
+        struct Child { Path& path; Error error; } child{p, Error::io};
+        auto first = [](void* ctx, View name, bool) {
+            auto& next = *static_cast<Child*>(ctx);
+            auto& dest = next.path;
+            if (!valid(name)) next.error = Error::invalid;
+            else if (name.size() >= max_path - dest.size) next.error = Error::too_long;
+            else {
+                dest.buffer[dest.size++] = '/';
+                std::copy(name.begin(), name.end(), dest.buffer.begin() + dest.size);
+                dest.size += name.size();
+                next.error = Error::ok;
+            }
+            return false;
+        };
+        rc = p.volume->access(Op::list, p.relative(), {}, {nullptr, &child, first});
+        if (rc != Error::ok) return rc;
+        if (child.error != Error::ok) return child.error;
+    }
 }
 }
 

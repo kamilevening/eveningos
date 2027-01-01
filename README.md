@@ -1,4 +1,4 @@
-# EveningOS 0.5.13-dev · Linux and FreeRTOS
+# EveningOS 0.5.14-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -83,6 +83,8 @@ rm archive
 ### File operations
 
 - `touch FILE` creates an empty file or preserves the existing contents. The RAM backend does not store timestamps.
+- `cp SOURCE DEST` copies one file to a new path or into an existing directory, including across volumes. It never overwrites a file.
+- `rm -r PATH` or `rm --recursive PATH` removes a tree. Root, mount points, working directories and trees containing open files are protected. An I/O failure can leave part of a tree deleted.
 - `mv SOURCE DEST` accepts either a new path or an existing directory. A trailing slash on the destination requires an existing directory. Moves stay on one volume and refuse overwrites, moving a directory into itself, or moving the working directory or its ancestors. Before renaming a tree the RAM backend checks every resulting path. It reuses the existing slots, including on a full volume.
 - Use `help vi`, `vi -h` or `vi --help` for command help. Options precede operands. Use `--` to end option parsing.
 - `echo -n TEXT` omits the newline. Single and double quotes preserve spaces, as in `write file "  two  words  "`. Use `echo -- -h` or `echo "-h"` to print a literal flag. Filename restrictions still apply.

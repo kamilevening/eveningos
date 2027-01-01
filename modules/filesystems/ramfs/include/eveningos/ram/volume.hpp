@@ -82,6 +82,31 @@ class RamVolume final : public Volume {
         node.size = std::max(node.size, s.pos + data.size());
         return {Error::ok, data.size()};
     }
+    Error create_from(View path, CopySource source) override {
+        if (path.empty() || path.size() >= Vfs::max_path) return Error::invalid;
+        if (find(path)) return Error::exists;
+        const auto rc = check_parent(path);
+        if (rc != Error::ok) return rc;
+        auto* node = find({});
+        if (!node) return Error::full;
+        // Leave the key empty until the source has closed successfully.
+        struct Pending { Node& node; std::size_t size; Error error; } pending{*node, 0, Error::ok};
+        auto append = [](void* ctx, View part) {
+            auto& dest = *static_cast<Pending*>(ctx);
+            if (part.size() > Bytes - dest.size) dest.error = Error::too_large;
+            if (dest.error != Error::ok) return;
+            std::copy(part.begin(), part.end(), dest.node.bytes.begin() + dest.size);
+            dest.size += part.size();
+        };
+        const auto result = source.read({append, &pending});
+        if (result != Error::ok) return result;
+        if (pending.error != Error::ok) return pending.error;
+        node->size = pending.size;
+        node->directory = false;
+        std::copy(path.begin(), path.end(), node->key.begin());
+        node->key[path.size()] = 0;
+        return Error::ok;
+    }
     Error replace(View path, View data) override { return access(Op::write, path, data, {}); }
     Error access(Op op, View path, View data, Output out) override {
         if (path.size() >= Vfs::max_path) return Error::too_long;
@@ -127,8 +152,7 @@ class RamVolume final : public Volume {
             for (const auto& child : nodes) {
                 auto key = child.name();
                 if (key.empty() || parent(key) != path) continue;
-                out(key.substr(path.empty() ? 0 : path.size()+1));
-                out(child.directory ? "/\n" : "\n");
+                if (!out.entry(key.substr(path.empty() ? 0 : path.size()+1), child.directory)) break;
             }
         }
         return Error::ok;

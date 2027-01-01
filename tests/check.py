@@ -56,7 +56,7 @@ class Host(unittest.TestCase):
         commands = [line.partition(" - ")[0] for line in run("help\n").splitlines()[1:]]
         expected = "help version uptime echo reboot exit ps free".split()
         if "pwd" in commands:
-            expected.extend("pwd cd ls mkdir cat write touch mv rm".split())
+            expected.extend("pwd cd ls mkdir cat write touch mv cp rm".split())
         if os.getenv("EVENINGOS_VI") == "ON": expected.append("vi")
         self.assertCountEqual(commands, expected)
 
@@ -70,7 +70,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.13-dev'), 1)
+        self.assertEqual(out.count('0.5.14-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')

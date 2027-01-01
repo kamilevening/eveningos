@@ -28,6 +28,12 @@ public:
     [[nodiscard]] Error replace(View path, View bytes);
     [[nodiscard]] Error write(View path, View bytes) { return access(Op::write, path, bytes, {}); }
     [[nodiscard]] Error touch(View path) { return access(Op::touch, path, {}, {}); }
+    [[nodiscard]] Error visit(View path, Entries entries) {
+        if (!entries.visit) return Error::invalid;
+        return access(Op::list, path, {}, {nullptr, entries.context, entries.visit});
+    }
+    [[nodiscard]] Error copy(View source, View destination);
+    [[nodiscard]] Error remove_tree(View path);
     [[nodiscard]] Error move(View source, View destination);
     [[nodiscard]] Error mkdir(View path) { return access(Op::mkdir, path, {}, {}); }
     [[nodiscard]] Error remove(View path) { return access(Op::remove, path, {}, {}); }
@@ -41,6 +47,7 @@ private:
         View full() const { return {buffer.data(), size}; }
         View relative() const { return size > prefix ? full().substr(prefix) : View{}; }
     };
+    static Error destination(const Path& from, Path& to);
     Error resolve(View path, Path& result) const;
     bool busy(View full) const;
     struct Slot {

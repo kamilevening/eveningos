@@ -83,11 +83,24 @@ struct Move {
     }
 };
 
-struct Rm {
-    static constexpr CommandSpec spec{"rm", "Remove file or empty directory", {"PATH", 1, 1}};
+struct Copy {
+    static constexpr CommandSpec spec{"cp", "Copy a file without overwrite", {"SOURCE DEST", 2, 2},
+        {}, "DEST may be an existing directory or a new filename on any writable volume."};
 
     static Action execute(Vfs& fs, Console& out, const Arguments& args) {
-        return report(out, fs.remove(args[0]));
+        return report(out, fs.copy(args[0], args[1]));
+    }
+};
+
+struct Rm {
+    enum : std::uint32_t { Recursive = 1 };
+    static constexpr OptionSpec options[] = {
+        {'r', "recursive", "Remove a directory and its contents", Recursive}
+    };
+    static constexpr CommandSpec spec{"rm", "Remove file or empty directory", {"PATH", 1, 1}, options};
+
+    static Action execute(Vfs& fs, Console& out, const Arguments& args) {
+        return report(out, args.has(Recursive) ? fs.remove_tree(args[0]) : fs.remove(args[0]));
     }
 };
 }
@@ -102,6 +115,7 @@ Registration install(Shell& shell, Vfs& fs) {
         Command::bind<Write>(fs),
         Command::bind<Touch>(fs),
         Command::bind<Move>(fs),
+        Command::bind<Copy>(fs),
         Command::bind<Rm>(fs)
     };
     static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vfs command count");

@@ -9,6 +9,27 @@ def session(*commands, exe="eveningos"):
 
 
 class Storage(unittest.TestCase):
+    def test_copy_and_remove_tree(self):
+        self.assertEqual(session("cd data", "mkdir d", "mkdir d/sub", "write f hello  world",
+                                 "cp 'f' d/sub/", "cat d/sub/f", "cp f d/sub", "rm d",
+                                 "rm -r d", "ls", "cat f"),
+                         ["hello  world", "vfs: already exists", "vfs: directory not empty",
+                          "f", "hello  world"])
+        self.assertEqual(session("cd data", "mkdir -- -d", "write -- -f value",
+                                 "cp -- -f -d", "cat -- -d/-f", "rm --recursive -- -d",
+                                 "rm -r -- -f", "ls"), ["value"])
+        self.assertEqual(session("cp /proc/version /data/v", "cat /data/v",
+                                 "cp /data/v /proc/other", "rm -r /proc/version"),
+                         [session("version")[0], "vfs: read only", "vfs: read only"])
+
+    def test_copy_remove_errors(self):
+        self.assertEqual(session("cd data", "write x keep", "cp", "cp x", "cp x y z",
+                                 "cp -r x y", "rm -r", "rm -r x y", "rm --recursive /data",
+                                 "rm -r /", "cat x", "cat y"),
+                         ["Usage: cp SOURCE DEST"] * 3 + ["Unknown option. Try cp -h."] +
+                         ["Usage: rm [OPTIONS] PATH"] * 2 + ["vfs: read only"] * 2 +
+                         ["keep", "vfs: not found"])
+
     def test_quoted_text_and_options(self):
         self.assertEqual(session("cd data", 'write -- -h "  hello   world  "', "cat -- -h",
                                  "mv -- -h -r", "cat '-r'", "rm -- -r", "ls"),
@@ -19,7 +40,7 @@ class Storage(unittest.TestCase):
 
     def test_rejected_input_preserves_files(self):
         self.assertEqual(session("cd data", "mkdir parent", "write parent/f keep",
-                                 "rm -r parent", 'write parent/f "oops', "mv parent/f 'bad",
+                                 "rm -z parent", 'write parent/f "oops', "mv parent/f 'bad",
                                  'touch "bad path"', "cat parent/f"),
                          ["Unknown option. Try rm -h.", "Unclosed quote.", "Unclosed quote.",
                           "vfs: invalid path", "keep"])
@@ -137,7 +158,7 @@ class Storage(unittest.TestCase):
 
     def test_vfs_help(self):
         names = [line.split(" - ")[0] for line in session("help")]
-        for name in "ls pwd cat cd mkdir rm write touch mv echo".split():
+        for name in "ls pwd cat cd mkdir rm write touch mv cp echo".split():
             self.assertEqual(names.count(name), 1)
 
     def test_paths(self):

@@ -242,11 +242,10 @@ Error LittleVolume::State::access(Op op, View path, View data, Output out) {
         lfs_info info{};
         while ((rc = lfs_dir_read(&fs,&dir,&info)) > 0) {
             if (dot(info.name) || (path.empty() && !std::strcmp(info.name, scratch))) continue;
-            out(info.name);
-            out(info.type == LFS_TYPE_DIR ? "/\n" : "\n");
+            if (!out.entry(info.name, info.type == LFS_TYPE_DIR)) break;
         }
-        lfs_dir_close(&fs,&dir);
-        return translate(rc);
+        const int closed = lfs_dir_close(&fs,&dir);
+        return translate(rc < 0 ? rc : closed);
     }
     Stream s{};
     if (op == Op::write) s.mode = Mode::truncate;
@@ -327,6 +326,14 @@ Error LittleVolume::State::rename(View from, View to, std::size_t limit) {
 
 namespace evening::vfs {
 Error LittleVolume::replace(View path, View bytes) {
+    return save(path, bytes, nullptr);
+}
+
+Error LittleVolume::create_from(View path, CopySource source) {
+    return save(path, {}, &source);
+}
+
+Error LittleVolume::save(View path, View bytes, const CopySource* source) {
     auto& s = state();
     if (!s.mounted) return Error::io;
     if (path.empty()) return Error::read_only;
@@ -336,6 +343,7 @@ Error LittleVolume::replace(View path, View bytes) {
     lfs_info info{};
     const int stat = lfs_stat(&s.fs, target.text, &info);
     if (stat < 0 && stat != LFS_ERR_NOENT) return translate(stat);
+    if (!stat && source) return Error::exists;
     if (!stat && info.type == LFS_TYPE_DIR) return Error::is_dir;
 
     auto& h = s.handles.back();
@@ -348,13 +356,24 @@ Error LittleVolume::replace(View path, View bytes) {
         LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL, &h.config);
     if (rc < 0) return translate(rc);
     h.used = true;
-    if (!bytes.empty()) {
-        const auto n = lfs_file_write(&s.fs, &h.file, bytes.data(), bytes.size());
-        if (n < 0) rc = n;
-        else if (static_cast<std::size_t>(n) != bytes.size()) rc = LFS_ERR_IO;
-    }
+    struct Writer { lfs_t& fs; lfs_file_t& file; int error; } writer{s.fs, h.file, 0};
+    auto append = [](void* ctx, View part) {
+        auto& w = *static_cast<Writer*>(ctx);
+        if (w.error || part.empty()) return;
+        const auto n = lfs_file_write(&w.fs, &w.file, part.data(), part.size());
+        if (n < 0) w.error = n;
+        else if (static_cast<std::size_t>(n) != part.size()) w.error = LFS_ERR_IO;
+    };
+    Error read = Error::ok;
+    if (source) read = source->read({append, &writer});
+    else append(&writer, bytes);
+    rc = writer.error;
     const int closed = lfs_file_close(&s.fs, &h.file);
     h.used = false;
+    if (read != Error::ok) {
+        lfs_remove(&s.fs, scratch);
+        return read;
+    }
     if (!rc) rc = closed;
     if (!rc) rc = lfs_rename(&s.fs, scratch, target.text);
     if (rc < 0) lfs_remove(&s.fs, scratch);

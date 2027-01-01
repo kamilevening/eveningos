@@ -6,7 +6,7 @@ namespace evening::vfs {
 Error ProcVolume::access(Op op, View path, View, Output out) {
     if (op == Op::touch || op == Op::mkdir || op == Op::remove || op == Op::write) return Error::read_only;
     if (path.empty()) {
-        if (op == Op::list) out("version\nuptime_ms\n");
+        if (op == Op::list && out.entry("version", false)) out.entry("uptime_ms", false);
         return Error::ok;
     }
     if (path != "version" && path != "uptime_ms") return Error::missing;

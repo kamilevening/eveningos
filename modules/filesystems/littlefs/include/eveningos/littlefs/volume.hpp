@@ -12,6 +12,8 @@ class LittleVolume final : public Volume {
         (slots + 2) * EVENINGOS_LFS_CACHE_BYTES;
     alignas(std::max_align_t) unsigned char memory[bytes];
     State& state();
+    Error create_from(View, CopySource) override;
+    Error save(View, View, const CopySource*);
     Error replace(View, View) override;
     Error access(Op, View, View, Output) override;
     Error rename(View, View, std::size_t) override;

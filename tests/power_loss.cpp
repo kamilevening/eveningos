@@ -19,7 +19,7 @@ bool read_equals(Vfs& fs, View path, View expected) {
 
 // Only the copied flash is mounted here. No callback re-enters the live VFS.
 struct Cuts : MemoryFlash {
-    bool active = false, retry = false;
+    bool active = false, retry = false, copying = false;
     unsigned erases = 0, programs = 0, old_seen = 0, new_seen = 0, failed = 0;
 
     void inspect(MemoryFlash& copy, const char* point) {
@@ -27,8 +27,11 @@ struct Cuts : MemoryFlash {
         Vfs reboot;
         if (recovered.mount(copy) == Error::ok && reboot.mount("f", recovered) == Error::ok &&
             read_equals(reboot, "/f/other", "untouched")) {
-            const bool old = read_equals(reboot, "/f/data", before);
-            if ((old || read_equals(reboot, "/f/data", after)) &&
+            // A new copy may be absent after a cut. A visible copy must be complete.
+            const bool old = copying ? reboot.read("/f/data", {}) == Error::missing
+                                     : read_equals(reboot, "/f/data", before);
+            if ((!copying || read_equals(reboot, "/f/source", after)) &&
+                (old || read_equals(reboot, "/f/data", after)) &&
                 (!retry || (reboot.replace("/f/data", "retry") == Error::ok &&
                             read_equals(reboot, "/f/data", "retry") &&
                             read_equals(reboot, "/f/other", "untouched")))) {
@@ -69,16 +72,20 @@ struct Cuts : MemoryFlash {
 };
 }
 
-static int exercise(bool replace) {
+enum class Operation { write, replace, copy };
+static int exercise(Operation op) {
     Cuts flash;
     LittleVolume volume;
     Vfs fs;
+    flash.copying = op == Operation::copy;
     if (volume.format(flash) != Error::ok || volume.mount(flash) != Error::ok ||
-        fs.mount("f", volume) != Error::ok || fs.write("/f/data", before) != Error::ok ||
+        fs.mount("f", volume) != Error::ok || (flash.copying ? fs.write("/f/source", after) : fs.write("/f/data", before)) != Error::ok ||
         fs.write("/f/other", "untouched") != Error::ok) return 1;
-    flash.retry = replace;
+    flash.retry = op == Operation::replace;
     flash.active = true;
-    if ((replace ? fs.replace("/f/data", after) : fs.write("/f/data", after)) != Error::ok) return 2;
+    const auto result = flash.copying ? fs.copy("/f/source", "/f/data")
+                      : flash.retry ? fs.replace("/f/data", after) : fs.write("/f/data", after);
+    if (result != Error::ok) return 2;
     flash.active = false;
     std::printf("%u erase, %u program, %u old, %u new, %u invalid\n",
                 flash.erases, flash.programs, flash.old_seen, flash.new_seen, flash.failed);
@@ -88,6 +95,7 @@ static int exercise(bool replace) {
 }
 
 TEST_ENTRY(power_loss)() {
-    if (auto result = exercise(false)) return result;
-    return exercise(true);
+    if (auto result = exercise(Operation::write)) return result;
+    if (auto result = exercise(Operation::replace)) return result;
+    return exercise(Operation::copy);
 }

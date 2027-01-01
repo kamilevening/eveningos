@@ -1,7 +1,7 @@
 add_library(common_checks STATIC
     suite.cpp ../arguments.cpp ../history.cpp ../terminal.cpp ../headless.cpp ../runtime.cpp ../commands.cpp ../session.cpp
     ../service_diamond.cpp ../service_graph.cpp ../backend_contract.cpp
-    ../vfs.cpp ../ownership.cpp ../littlefs.cpp ../power_loss.cpp)
+    ../copy_tree.cpp ../vfs.cpp ../ownership.cpp ../littlefs.cpp ../power_loss.cpp)
 target_compile_definitions(common_checks PRIVATE
     EVENINGOS_COMMON EVENINGOS_RAMFS EVENINGOS_WITH_VFS CHECK_RAM CHECK_FLASH)
 target_link_libraries(common_checks PRIVATE eveningos_core eveningos_system_commands

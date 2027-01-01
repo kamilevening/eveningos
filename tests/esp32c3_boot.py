@@ -65,6 +65,7 @@ def check(proc, vfs, flash, restart):
     editor = vfs and os.getenv("VI", "ON").upper() in ("ON", "1", "YES", "TRUE")
     target = b"/flash/vi.txt" if flash else b"/data/vi.txt"
     if restart:
+        command(b"cat /flash/copied\r", b"\nhello world\n")
         if editor:
             command(b"cat " + target + b"\r", b"\na\n")
             for i in range(10):
@@ -111,7 +112,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.13-dev")
+    command(b"version\n", b"EveningOS 0.5.14-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -155,11 +156,21 @@ def check(proc, vfs, flash, restart):
         command(b"touch temp\r")
         command(b"rm temp\r")
         command(b"cat temp\r", b"vfs: not found")
+        command(b"cp b child\r")
+        command(b"cat child/b\r", b"\nhello world\n")
+        command(b"cp b child\r", b"vfs: already exists")
+        command(b"rm -r child\r")
+        command(b"cat child/b\r", b"vfs: not found")
+        command(b"rm -r /data\r", b"vfs: read only")
     else:
         if b"pwd - " in help_text:
             raise SystemExit("VFS leaked into shell-only build")
         command(b"pwd\r", b"Unknown command")
     if flash:
+        command(b"mkdir /flash/tree\r")
+        command(b"cp /data/docs/b /flash/tree\r")
+        command(b"cp /flash/tree/b /flash/copied\r")
+        command(b"rm --recursive /flash/tree\r")
         command(b"mkdir /flash/log\r")
         command(b"write /flash/log/before initial\r")
         command(b"write /flash/log/before survived reboot\r")
@@ -205,6 +216,8 @@ def check(proc, vfs, flash, restart):
         command(b"cat /data/docs/b\r", b"vfs: not found")
     if flash:
         command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
+        command(b"cat /flash/copied\r", b"\nhello world\n")
+        command(b"cat /flash/tree/b\r", b"vfs: not found")
         command(b"mv /flash/log/before /flash/log/after\r")
         command(b"write /data/temporary volatile\r")
     send(b"exit\r")
