@@ -1,3 +1,4 @@
+import os
 import subprocess
 import unittest
 
@@ -32,6 +33,7 @@ class Host(unittest.TestCase):
         expected = "help version uptime echo reboot exit ps free".split()
         if "pwd" in commands:
             expected.extend("pwd cd ls mkdir cat write touch mv rm".split())
+        if os.getenv("EVENINGOS_VI") == "ON": expected.append("vi")
         self.assertCountEqual(commands, expected)
 
     def test_reboot_starts_a_clean_session(self):
@@ -44,7 +46,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.9-dev'), 1)
+        self.assertEqual(out.count('0.5.10-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')

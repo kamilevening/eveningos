@@ -300,3 +300,46 @@ Error LittleVolume::State::rename(View from, View to, std::size_t limit) {
     return translate(lfs_rename(&fs,a.text,b.text));
 }
 }
+
+namespace evening::vfs {
+Error LittleVolume::replace(View path, View bytes) {
+    auto& s = state();
+    if (!s.mounted) return Error::io;
+    if (path.empty()) return Error::read_only;
+    if (path.size() > Vfs::max_path) return Error::too_long;
+    if (bytes.size() > LFS_FILE_MAX) return Error::too_large;
+    Name target(path);
+    lfs_info info{};
+    const int stat = lfs_stat(&s.fs, target.text, &info);
+    if (stat < 0 && stat != LFS_ERR_NOENT) return translate(stat);
+    if (!stat && info.type == LFS_TYPE_DIR) return Error::is_dir;
+
+    // Use the spare whole-file handle. Never truncate a pre-existing
+    // scratch file, even after a previous interrupted save.
+    auto& h = s.handles.back();
+    if (h.used) return Error::busy;
+    h.config.buffer = h.cache;
+    char temp[] = ".eos-save-0";
+    for (char digit = '0'; digit <= '9'; ++digit) {
+        temp[sizeof temp - 2] = digit;
+        if (path == temp) continue;
+        int rc = lfs_file_opencfg(&s.fs, &h.file, temp,
+            LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL, &h.config);
+        if (rc == LFS_ERR_EXIST || rc == LFS_ERR_ISDIR) continue;
+        if (rc < 0) return translate(rc);
+        h.used = true;
+        if (!bytes.empty()) {
+            const auto n = lfs_file_write(&s.fs, &h.file, bytes.data(), bytes.size());
+            if (n < 0) rc = n;
+            else if (static_cast<std::size_t>(n) != bytes.size()) rc = LFS_ERR_IO;
+        }
+        const int closed = lfs_file_close(&s.fs, &h.file);
+        h.used = false;
+        if (!rc) rc = closed;
+        if (!rc) rc = lfs_rename(&s.fs, temp, target.text);
+        if (rc < 0) lfs_remove(&s.fs, temp);
+        return translate(rc);
+    }
+    return Error::full;
+}
+}

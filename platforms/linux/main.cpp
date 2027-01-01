@@ -1,5 +1,8 @@
 #include <eveningos/branding.hpp>
 #include <eveningos/session.hpp>
+#ifdef EVENINGOS_WITH_VI
+#include <eveningos/vi/commands.hpp>
+#endif
 #include <eveningos/system/commands.hpp>
 #include "host.hpp"
 #include "terminal.hpp"
@@ -42,9 +45,16 @@ static Session session(LinuxPort& port, [[maybe_unused]] Host& host) {
 #ifdef EVENINGOS_WITH_VFS
     if (vfs::install(shell, *host.fs) != Registration::ok) return Session::setup_error;
 #endif
-    port.write(brand::banner);
     const auto mode = port.raw() ? InputMode::raw : InputMode::cooked;
-    return run_session(shell, port, mode, isatty(STDIN_FILENO) ? brand::prompt : "");
+    HistoryBuffer history;
+    KeyReader keys(port);
+#ifdef EVENINGOS_WITH_VI
+    static vi::Workspace workspace;
+    vi::Context editor{port, mode == InputMode::raw ? &keys : nullptr, *host.fs, workspace};
+    if (vi::install(shell, editor) != Registration::ok) return Session::setup_error;
+#endif
+    port.write(brand::banner);
+    return run_session(shell, port, mode, isatty(STDIN_FILENO) ? brand::prompt : "", history, keys);
 }
 
 static int failure(RuntimeResult result) {

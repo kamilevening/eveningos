@@ -51,6 +51,8 @@ public:
     virtual Transfer push(Stream&, View) { return {Error::unsupported, 0}; }
     virtual Error sync(Stream&) { return Error::ok; }
     virtual Error finish(Stream&) { return Error::ok; }
+    // Whole-file replacement. Never expose a partly written target.
+    virtual Error replace(View, View) { return Error::unsupported; }
     virtual Error access(Op op, View path, View data, Output out) = 0;
     // Exact destination, never overwrite. Reject before modifying any node
     // if a descendant's new relative path would exceed the supplied limit.

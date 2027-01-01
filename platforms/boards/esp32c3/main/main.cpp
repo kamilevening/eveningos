@@ -1,5 +1,8 @@
 #include <eveningos/branding.hpp>
 #include <eveningos/session.hpp>
+#ifdef EVENINGOS_WITH_VI
+#include <eveningos/vi/commands.hpp>
+#endif
 #include <eveningos/system/commands.hpp>
 #ifdef EVENINGOS_WITH_VFS
 #include <eveningos/vfs/commands.hpp>
@@ -33,9 +36,16 @@ Session session(SerialConsole& port, [[maybe_unused]] Board& board) {
 #ifdef EVENINGOS_WITH_VFS
     if (vfs::install(shell, *board.fs) != Registration::ok) return Session::setup_error;
 #endif
+    constexpr auto mode = InputMode::raw;
+    static HistoryBuffer history;
+    KeyReader keys(port);
+#ifdef EVENINGOS_WITH_VI
+    static vi::Workspace workspace;
+    vi::Context editor{port, mode == InputMode::raw ? &keys : nullptr, *board.fs, workspace};
+    if (vi::install(shell, editor) != Registration::ok) return Session::setup_error;
+#endif
     port.write(brand::banner);
-    static HistoryBuffer history; // Keep configurable storage off the FreeRTOS stack.
-    return run_session(shell, port, InputMode::raw, brand::prompt, history);
+    return run_session(shell, port, mode, brand::prompt, history, keys);
 }
 }
 

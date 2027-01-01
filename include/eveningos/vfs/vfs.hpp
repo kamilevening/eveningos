@@ -25,6 +25,7 @@ public:
     [[nodiscard]] Error cd(View path);
     [[nodiscard]] Error list(View path, Output out) { return access(Op::list, path, {}, out); }
     [[nodiscard]] Error read(View path, Output out) { return access(Op::read, path, {}, out); }
+    [[nodiscard]] Error replace(View path, View bytes);
     [[nodiscard]] Error write(View path, View bytes) { return access(Op::write, path, bytes, {}); }
     [[nodiscard]] Error touch(View path) { return access(Op::touch, path, {}, {}); }
     [[nodiscard]] Error move(View source, View destination);

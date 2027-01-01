@@ -25,4 +25,7 @@ struct HistoryBuffer {
 [[nodiscard]] Session run_session(Shell&, Terminal&, InputMode, std::string_view prompt);
 [[nodiscard]] Session run_session(Shell&, Terminal&, InputMode, std::string_view prompt,
                                   HistoryBuffer&);
+// Share the input decoder with foreground apps, including pending CRLF bytes.
+[[nodiscard]] Session run_session(Shell&, Terminal&, InputMode, std::string_view prompt,
+                                  HistoryBuffer&, KeyReader&);
 }

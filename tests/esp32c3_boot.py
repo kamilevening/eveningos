@@ -46,7 +46,11 @@ def check(proc, vfs, flash, restart):
 
     if BANNER not in expect():
         raise SystemExit("Missing boot banner")
+    editor = vfs and os.getenv("VI", "ON").upper() in ("ON", "1", "YES", "TRUE")
+    target = b"/flash/vi.txt" if flash else b"/data/vi.txt"
     if restart:
+        if editor:
+            command(b"cat " + target + b"\r", b"\na\n")
         command(b"cat /flash/log/after\r", b"\nsurvived reboot\n")
         command(b"cat /flash/log/before\r", b"vfs: not found")
         command(b"cat /data/temporary\r", b"vfs: not found")
@@ -69,7 +73,7 @@ def check(proc, vfs, flash, restart):
     else:
         command(up + b"echo disabled\r", b"\ndisabled\n")
     help_text = command(b"help\r\n", b"exit - End session")
-    command(b"version\n", b"EveningOS 0.5.9-dev")
+    command(b"version\n", b"EveningOS 0.5.10-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -120,6 +124,21 @@ def check(proc, vfs, flash, restart):
         command(b"write /flash/log/before survived reboot\r")
         command(b"mv /flash/log/before /data/other\r", b"vfs: cross-volume move")
         command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
+    if (b"vi - " in help_text) != editor:
+        raise SystemExit("Incorrect vi registration")
+    if editor:
+        send(b"vi " + target + b"\r\n")
+        expect(b"New file")
+        send(b"ia\x1b:wq\r")
+        expect()
+        command(b"cat " + target + b"\r", b"\na\n")
+        send(b"vi " + target + b"\r")
+        expect(b"-- NORMAL --")
+        send(b"x:q\r")
+        expect(b"Unsaved changes")
+        send(b":q!\r")
+        expect()
+        command(b"cat " + target + b"\r", b"\na\n")
     first = command(b"uptime\r", b" ms\n")
     time.sleep(0.1)
     second = command(b"uptime\r", b" ms\n")

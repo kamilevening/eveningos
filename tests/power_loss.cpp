@@ -62,7 +62,7 @@ struct Cuts : MemoryFlash {
 };
 }
 
-TEST_ENTRY(power_loss)() {
+static int exercise(bool replace) {
     Cuts flash;
     LittleVolume volume;
     Vfs fs;
@@ -70,11 +70,16 @@ TEST_ENTRY(power_loss)() {
         fs.mount("f", volume) != Error::ok || fs.write("/f/data", before) != Error::ok ||
         fs.write("/f/other", "untouched") != Error::ok) return 1;
     flash.active = true;
-    if (fs.write("/f/data", after) != Error::ok) return 2;
+    if ((replace ? fs.replace("/f/data", after) : fs.write("/f/data", after)) != Error::ok) return 2;
     flash.active = false;
     std::printf("%u erase, %u program, %u old, %u new, %u invalid\n",
                 flash.erases, flash.programs, flash.old_seen, flash.new_seen, flash.failed);
     return flash.failed || !flash.erases || !flash.old_seen || !flash.new_seen ||
            flash.old_seen + flash.new_seen != flash.erases + 2*flash.programs ||
            !read_equals(fs, "/f/data", after);
+}
+
+TEST_ENTRY(power_loss)() {
+    if (auto result = exercise(false)) return result;
+    return exercise(true);
 }

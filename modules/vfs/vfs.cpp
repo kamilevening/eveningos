@@ -178,3 +178,15 @@ Error Vfs::move(View source, View destination) {
     return volume.rename(from.relative(), to.relative(), max_path - from.prefix);
 }
 }
+
+namespace evening::vfs {
+Error Vfs::replace(View path, View bytes) {
+    Path p;
+    const auto result = resolve(path, p);
+    if (result != Error::ok) return result;
+    if (!p.volume || p.relative().empty()) return Error::read_only;
+    if (p.directory_only) return Error::invalid;
+    if (locked(p.full()) || busy(p.full())) return Error::busy;
+    return p.volume->replace(p.relative(), bytes);
+}
+}

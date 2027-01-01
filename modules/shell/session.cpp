@@ -161,6 +161,11 @@ Session run_session(Shell& shell, Terminal& port, InputMode mode, std::string_vi
 Session run_session(Shell& shell, Terminal& port, InputMode mode, std::string_view prompt,
                     HistoryBuffer& buffer) {
     KeyReader keys(port);
+    return run_session(shell, port, mode, prompt, buffer, keys);
+}
+
+Session run_session(Shell& shell, Terminal& port, InputMode mode, std::string_view prompt,
+                    HistoryBuffer& buffer, KeyReader& keys) {
     History history{buffer};
     for (;;) {
         if (!prompt.empty()) port.write(prompt);

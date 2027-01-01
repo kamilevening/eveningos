@@ -127,6 +127,11 @@ bool durability() {
     Vfs fs;
     CHECK(volume.format(dev) == Error::ok && volume.mount(dev) == Error::ok);
     CHECK(fs.mount("f", volume) == Error::ok);
+    CHECK(fs.write("/f/.eos-save-0", "keep") == Error::ok);
+    CHECK(fs.replace("/f/log", "longer") == Error::ok);
+    CHECK(fs.replace("/f/log", "ok") == Error::ok);
+    CHECK(contents(fs, "/f/log", "ok"));
+    CHECK(contents(fs, "/f/.eos-save-0", "keep"));
     auto writer = fs.open("/f/log", Mode::truncate);
     const std::string record(4100, 'r');
     CHECK(writer && writer.write(record).count == record.size());

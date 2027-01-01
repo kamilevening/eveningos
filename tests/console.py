@@ -55,6 +55,14 @@ class Console(unittest.TestCase):
                     return data
                 prompt()
                 self.assertFalse(termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO))
+                if int(os.environ.get("VI_BUFFER", "0")) >= 3:
+                    os.write(master, b"vi /data/f\r\niac\x1b[Db\x1b:wq\rcat /data/f\rreboot\r")
+                    response = prompt()
+                    self.assertIn(b"\x1b[?1049h", response)
+                    self.assertIn(b"\x1b[?1049l", response)
+                    self.assertIn(b"\nabc\r\n", response)
+                    self.assertEqual(self.session(b"vi /data/f\necho after\nexit\n"),
+                                     [b"vi: interactive terminal required", b"after"])
                 if int(os.environ.get("HISTORY", "5")):
                     os.write(master, b"echo last\r\x1b[A!\recho ac\x1b[D\x1b[A\x1b[Bb\rreboot\r")
                     response = prompt()

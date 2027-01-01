@@ -9,6 +9,9 @@ int check_commands();
 int check_session();
 int check_history();
 int check_terminal();
+#ifdef EVENINGOS_WITH_VI
+int check_vi();
+#endif
 int check_service_graph();
 int check_service_diamond();
 int check_backend_contract();
@@ -37,6 +40,9 @@ constexpr Test tests[] = {
     {"session", check_session},
     {"history", check_history},
     {"terminal", check_terminal},
+#ifdef EVENINGOS_WITH_VI
+    {"vi", check_vi},
+#endif
     {"backend_contract", check_backend_contract},
     {"vfs", [] { return scenario(check_vfs); }},
     {"ramfs_model", [] { return scenario(check_vfs, "model"); }},

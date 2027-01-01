@@ -82,6 +82,7 @@ class RamVolume final : public Volume {
         node.size = std::max(node.size, s.pos + data.size());
         return {Error::ok, data.size()};
     }
+    Error replace(View path, View data) override { return access(Op::write, path, data, {}); }
     Error access(Op op, View path, View data, Output out) override {
         if (path.size() >= Vfs::max_path) return Error::too_long;
         Node* node = path.empty() ? nullptr : find(path);

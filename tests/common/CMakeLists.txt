@@ -7,3 +7,8 @@ target_compile_definitions(common_checks PRIVATE
 target_link_libraries(common_checks PRIVATE eveningos_core eveningos_system_commands
     eveningos_service_commands eveningos_vfs_commands eveningos_ramfs eveningos_littlefs)
 target_include_directories(common_checks PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+if(TARGET eveningos_vi)
+    target_sources(common_checks PRIVATE ../vi.cpp)
+    target_link_libraries(common_checks PRIVATE eveningos_vi)
+    target_compile_definitions(common_checks PRIVATE EVENINGOS_WITH_VI)
+endif()
