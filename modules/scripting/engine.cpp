@@ -1,4 +1,5 @@
 #include <eveningos/scripting/engine.hpp>
+#include <cstring>
 
 namespace evening::scripting {
 using vfs::View;
@@ -35,7 +36,10 @@ bool Engine::run(View path, bool optional) {
         return error(path, 0, vfs::message(file.open_error()));
     }
     if (file.size() > max_source) return error(path, 0, "script too large");
-    if (!depth) remaining = max_commands;
+    if (!depth) {
+        remaining = max_commands;
+        for (auto& binding : bindings) binding.name[0] = 0;
+    }
     ++depth;
     const bool ok = execute(file, path);
     --depth;
@@ -43,7 +47,80 @@ bool Engine::run(View path, bool optional) {
     return ok;
 }
 
+bool Engine::lookup(const void* context, View name, View& value) {
+    for (const auto& binding : static_cast<const Engine*>(context)->bindings) {
+        if (name == binding.name) {
+            value = binding.value;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Control flow belongs to one file. A child may share variables but cannot
+// close a block opened by its caller.
+struct Engine::Conditions {
+    struct Block { bool active, seen_else; };
+    Block blocks[max_conditions];
+    unsigned count = 0;
+    bool active() const { return !count || blocks[count - 1].active; }
+};
+
+bool Engine::statement(View path, unsigned number, View text, Conditions& flow) {
+    const auto split = text.find_first_of(" \t");
+    const auto word = text.substr(0, split);
+    const auto tail = split == View::npos ? View{} : text.substr(split);
+    const Variables vars{this, lookup};
+    if (word == "else" || word == "endif") {
+        if (!flow.count || !tail.empty()) return error(path, number, "invalid branch");
+        auto& block = flow.blocks[flow.count - 1];
+        if (word == "endif") {
+            --flow.count;
+        } else {
+            if (block.seen_else) return error(path, number, "duplicate else");
+            block.seen_else = true;
+            const bool parent = flow.count == 1 || flow.blocks[flow.count - 2].active;
+            block.active = parent && !block.active;
+        }
+        return true;
+    }
+    if (word == "if") {
+        if (flow.count == max_conditions) return error(path, number, "condition limit");
+        bool take = false;
+        if (flow.active()) {
+            Arguments args;
+            const auto rc = args.decode({"", 3, 3}, tail, vars);
+            if (rc == Arguments::Result::variable) return error(path, number, "undefined variable");
+            if (rc != Arguments::Result::ok || (args[1] != "==" && args[1] != "!="))
+                return error(path, number, "expected if LEFT == RIGHT or if LEFT != RIGHT");
+            take = (args[0] == args[2]) == (args[1] == "==");
+        }
+        flow.blocks[flow.count++] = {take, false};
+        return true;
+    }
+    if (!flow.active()) return true;
+    if (word == "set") {
+        Arguments args;
+        const auto rc = args.decode({"", 2, 2, true}, tail, vars);
+        if (rc == Arguments::Result::variable) return error(path, number, "undefined variable");
+        if (rc != Arguments::Result::ok || !Variables::valid_name(args[0]))
+            return error(path, number, "expected set NAME VALUE");
+        if (args[0].size() > max_name || args[1].size() > max_value)
+            return error(path, number, "variable too long");
+        for (auto& binding : bindings) {
+            if (*binding.name && args[0] != binding.name) continue;
+            std::memcpy(binding.name, args[0].data(), args[0].size() + 1);
+            std::memcpy(binding.value, args[1].data(), args[1].size() + 1);
+            return true;
+        }
+        return error(path, number, "variable limit");
+    }
+    return dispatcher.execute_script(text, vars) == Action::keep ||
+           error(path, number, "command failed");
+}
+
 bool Engine::execute(vfs::File& file, View path) {
+    Conditions flow;
     unsigned number = 1;
     char line[Arguments::limit + 1];
     std::size_t used = 0;
@@ -53,8 +130,8 @@ bool Engine::execute(vfs::File& file, View path) {
         if (first == View::npos || text[first] == '#') return true;
         if (!remaining) return error(path, number, "command limit");
         --remaining;
-        return dispatcher.execute_script(text) == Action::keep ||
-               error(path, number, "command failed");
+        const auto last = text.find_last_not_of(" \t");
+        return statement(path, number, text.substr(first, last - first + 1), flow);
     };
 
     bool cr = false;
@@ -82,6 +159,7 @@ bool Engine::execute(vfs::File& file, View path) {
         }
     }
     if (cr) return error(path, number, "invalid line ending");
-    return !used || dispatch();
+    if (used && !dispatch()) return false;
+    return !flow.count || error(path, number, "missing endif");
 }
 }

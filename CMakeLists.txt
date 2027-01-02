@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.5.21 LANGUAGES CXX)
+project(EveningOS VERSION 0.5.22 LANGUAGES CXX)
 # Some SDKs wrap project() and leave PROJECT_IS_TOP_LEVEL set in subprojects.
 set(EVENINGOS_STANDALONE OFF)
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)

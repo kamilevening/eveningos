@@ -1,4 +1,4 @@
-# EveningOS 0.5.21-dev · Linux and FreeRTOS
+# EveningOS 0.5.22-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -45,6 +45,25 @@ run /bin/demo.eos
 write /etc/rc.eos run /bin/demo.eos
 reboot
 ```
+
+Native scripts support local variables and case-sensitive string comparisons.
+
+```text
+set DEVICE "Evening OS"
+set MODE normal
+if $MODE == normal
+    echo "Starting $DEVICE"
+else
+    echo "Recovery mode"
+endif
+```
+
+Use `==` or `!=` with spaces around the operator. Up to four conditions can nest
+per file. A top-level run and its children share six variables, cleared on the
+next run. Names use ASCII letters, digits and underscores, start with a letter
+or underscore and fit in 15 bytes. Values fit in 31 bytes. Single quotes or
+`\$` keep a dollar sign literal. Expansion in command arguments preserves spaces
+and cannot introduce options. Undefined variables stop the script.
 
 Limits are 95 bytes per line, 4 KiB per file, 3 levels and 256 commands per run.
 Streaming a file may hold a VFS handle while child commands run. Use

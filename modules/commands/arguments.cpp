@@ -6,7 +6,15 @@ namespace {
 bool letter(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
+bool initial(char c) { return letter(c) || c == '_'; }
+bool identifier(char c) { return initial(c) || (c >= '0' && c <= '9'); }
 bool space(char c) { return c == ' ' || c == '\t'; }
+}
+
+bool Variables::valid_name(std::string_view name) {
+    if (name.empty() || !initial(name.front())) return false;
+    for (char c : name) if (!identifier(c)) return false;
+    return true;
 }
 
 bool Options::valid() const {
@@ -36,7 +44,7 @@ std::string_view Arguments::operator[](std::size_t index) const {
     return p;
 }
 
-Arguments::Result Arguments::parse(const CommandSpec& spec, std::string_view input) {
+Arguments::Result Arguments::parse(const CommandSpec& spec, std::string_view input, Variables vars) {
     const auto& params = spec.operands;
     bool help = false;
     // Options precede the first positional operand. Quoted tokens are data.
@@ -68,7 +76,20 @@ Arguments::Result Arguments::parse(const CommandSpec& spec, std::string_view inp
         }
     }
     if (help) return Result::help;
+    return unpack(params, input, vars, false);
+}
+
+Arguments::Result Arguments::decode(Operands params, std::string_view input, Variables vars) {
+    used = 0;
+    flags = 0;
+    while (!input.empty() && space(input.front())) input.remove_prefix(1);
+    return unpack(params, input, vars, true);
+}
+
+Arguments::Result Arguments::unpack(Operands params, std::string_view input, Variables vars, bool allow_empty) {
+    if (input.size() > limit || input.find('\0') != input.npos) return Result::overflow;
     char* dst = bytes;
+    const auto end = bytes + sizeof bytes;
     while (!input.empty()) {
         if (used == params.maximum) return Result::arity;
         const bool text = params.text_tail && used + 1 == params.maximum;
@@ -80,17 +101,32 @@ Arguments::Result Arguments::parse(const CommandSpec& spec, std::string_view inp
             if (!quote && !text && space(c)) break;
             if (c == quote && quote) { quote = 0; continue; }
             if (!quote && (c == '"' || c == '\'')) { quote = c; continue; }
+            if (vars.lookup && c == '$' && quote != '\'' && !input.empty() && initial(input.front())) {
+                std::size_t n = 1;
+                while (n < input.size() && identifier(input[n])) ++n;
+                std::string_view value;
+                if (!vars.lookup(vars.context, input.substr(0, n), value)) return Result::variable;
+                if (value.size() >= static_cast<std::size_t>(end - dst) ||
+                    value.find('\0') != value.npos) return Result::overflow;
+                if (!value.empty()) std::memcpy(dst, value.data(), value.size());
+                dst += value.size();
+                input.remove_prefix(n);
+                continue;
+            }
             if (c == '\\' && quote != '\'' && !input.empty()) {
                 const char next = input.front();
-                if (next == '"' || next == '\'' || next == '\\' || space(next)) {
+                if (next == '"' || next == '\'' || next == '\\' || space(next) ||
+                    (vars.lookup && next == '$')) {
                     c = next;
                     input.remove_prefix(1);
                 }
             }
+            if (end - dst < 2) return Result::overflow;
             *dst++ = c;
         }
         if (quote) return Result::quote;
-        if (dst == start && !text) return Result::arity;
+        if (dst == start && !text && !allow_empty) return Result::arity;
+        if (dst == end) return Result::overflow;
         *dst++ = 0;
         ++used;
         while (!input.empty() && space(input.front())) input.remove_prefix(1);

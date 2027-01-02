@@ -82,15 +82,15 @@ public:
         return install(group, N);
     }
     Action execute(std::string_view line);
-    [[nodiscard]] Action execute_script(std::string_view line);
+    [[nodiscard]] Action execute_script(std::string_view line, Variables = {});
 private:
     Registration install(const Command*, std::size_t);
-    Action evaluate(std::string_view line, bool scripted);
+    Action evaluate(std::string_view line, bool scripted, Variables = {});
     Console& port;
     std::array<Command, capacity> commands{};
     std::size_t count = 0;
     const Command* find(std::string_view name) const;
-    Action dispatch(const Command&, std::string_view input, bool show_help);
+    Action dispatch(const Command&, std::string_view input, bool show_help, Variables = {});
     struct Help;
 };
 }

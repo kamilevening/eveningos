@@ -116,7 +116,7 @@ Registration Dispatcher::add(Command command) {
     return Registration::ok;
 }
 
-Action Dispatcher::dispatch(const Command& cmd, std::string_view input, bool show_help) {
+Action Dispatcher::dispatch(const Command& cmd, std::string_view input, bool show_help, Variables vars) {
 #ifndef EVENINGOS_STATIC_COMMANDS
     const CommandSpec fallback{cmd.raw.name, cmd.raw.description, cmd.raw.accepts};
     const auto& spec = cmd.definition ? cmd.definition->spec : fallback;
@@ -125,10 +125,16 @@ Action Dispatcher::dispatch(const Command& cmd, std::string_view input, bool sho
 #endif
     Arguments args;
     using Result = Arguments::Result;
-    switch (show_help ? Result::help : args.parse(spec, input)) {
+    switch (show_help ? Result::help : args.parse(spec, input, vars)) {
     case Result::help:
         describe(port, spec);
         return Action::keep;
+    case Result::variable:
+        port.write("Undefined variable.\n");
+        break;
+    case Result::overflow:
+        port.write("Expanded arguments too long.\n");
+        break;
     case Result::quote:
         port.write("Unclosed quote.\n");
         break;
@@ -155,11 +161,11 @@ Action Dispatcher::execute(std::string_view line) {
     return result == Action::failed ? Action::keep : result;
 }
 
-Action Dispatcher::execute_script(std::string_view line) {
-    return evaluate(line, true);
+Action Dispatcher::execute_script(std::string_view line, Variables vars) {
+    return evaluate(line, true, vars);
 }
 
-Action Dispatcher::evaluate(std::string_view line, bool scripted) {
+Action Dispatcher::evaluate(std::string_view line, bool scripted, Variables vars) {
     if (line.size() > Arguments::limit || line.find('\0') != line.npos) {
         port.write("Invalid line (95 printable ASCII bytes max)\n");
         return Action::failed;
@@ -175,7 +181,7 @@ Action Dispatcher::evaluate(std::string_view line, bool scripted) {
             return Action::failed;
         }
         const auto start = line.find_first_not_of(" \t", end);
-        return dispatch(*cmd, start == line.npos ? std::string_view{} : line.substr(start), false);
+        return dispatch(*cmd, start == line.npos ? std::string_view{} : line.substr(start), false, vars);
     }
     port.write("Unknown command. Try help.\n");
     return Action::failed;

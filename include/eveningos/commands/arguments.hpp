@@ -44,6 +44,13 @@ struct CommandSpec {
     bool interactive_only = false;
 };
 
+// Optional, synchronous lookup. Values are copied as data, never tokenised again.
+struct Variables {
+    const void* context = nullptr;
+    bool (*lookup)(const void*, std::string_view name, std::string_view& value) = nullptr;
+    static bool valid_name(std::string_view);
+};
+
 // Operand views are valid only for the duration of the command callback.
 class Arguments {
 public:
@@ -51,10 +58,13 @@ public:
     bool has(std::uint32_t flag) const { return (flags & flag) != 0; }
     std::size_t count() const { return used; }
     std::string_view operator[](std::size_t index) const;
+    enum class Result { ok, help, option, quote, arity, variable, overflow };
+    // Decode operands without interpreting leading switches.
+    Result decode(Operands, std::string_view, Variables = {});
 private:
     friend class Dispatcher;
-    enum class Result { ok, help, option, quote, arity };
-    Result parse(const CommandSpec&, std::string_view);
+    Result parse(const CommandSpec&, std::string_view, Variables);
+    Result unpack(Operands, std::string_view, Variables, bool allow_empty);
     // Decoded operands share one dispatch-local buffer. NUL separators cost
     // at most the whitespace they replace plus a single trailing terminator.
     char bytes[limit + 1];
