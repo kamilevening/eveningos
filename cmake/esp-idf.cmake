@@ -1,6 +1,6 @@
 # Shared ESP-IDF project setup. Keep project() in the board directory so
 # IDF resolves sdkconfig defaults, partitions and main.cpp against that board.
-set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../hal/esp-idf")
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../platforms/common/esp-idf")
 set(COMPONENTS esp-idf)
 set(PROJECT_VER "0.5.16-dev")
 option(EVENINGOS_VFS "Enable the board filesystem" ON)

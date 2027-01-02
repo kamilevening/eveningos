@@ -12,7 +12,7 @@ if(EVENINGOS_RESOURCE_PROBE)
 endif()
 option(EVENINGOS_STATIC_COMMANDS "Omit runtime callback descriptors" ON)
 set(EVENINGOS_COMPACT_CONSOLE ON)
-add_subdirectory("../.." eveningos EXCLUDE_FROM_ALL)
+add_subdirectory("../../.." eveningos EXCLUDE_FROM_ALL)
 target_link_libraries(eveningos_freertos PRIVATE idf::freertos)
 target_include_directories(eveningos_freertos SYSTEM PRIVATE
   "$<TARGET_PROPERTY:idf::freertos,INTERFACE_INCLUDE_DIRECTORIES>")

@@ -37,7 +37,7 @@ JSON output to stdout (tested with GCC 14). It uses a dedicated
 `build/coverage` directory, clears old execution counters and reports
 uncovered line numbers. Counts merge lines across executables and template
 instantiations. The report covers instrumented lines in core, include, modules,
-platforms, HAL and OSAL. It excludes vendor code, tests and simulator scaffolding.
+platforms and OSAL. It excludes vendor code, tests and simulator scaffolding.
 It does not measure branch coverage or code omitted from the build.
 
 The clock tests compile the actual FreeRTOS time adapter with controlled
@@ -178,7 +178,7 @@ require a C compiler and build with `LFS_NO_MALLOC`.
 1. Implement [BlockDevice](include/eveningos/storage/block_device.hpp) for
    your storage. Report geometry in bytes and implement synchronous read,
    program, erase and sync. Return `Result::bad_block` for an unusable block
-   and `Result::io` for other failures. See the [Linux image](hal/linux/storage.cpp)
+   and `Result::io` for other failures. See the [Linux image](platforms/common/linux/storage.cpp)
    and [simulator device](tests/memory_flash.hpp). LittleFS maps the callbacks internally
    and uses a block cycle count of 100.
 2. Provide at least two blocks of at least 256 bytes. Each block must contain
@@ -355,4 +355,4 @@ The parent supplies its kernel, port, tasks and board configuration. Subdirector
 3. Link `eveningos_console` and provide a `Terminal`. Keep one `SystemConsole` per terminal and call `run` after preparing `SystemStorage`. Pass board diagnostics as an optional command array. The shared session installs portable commands and returns before the platform releases storage. See [Linux](platforms/linux/main.cpp) and [ESP32-C3](platforms/esp32c3/main.cpp).
 4. Check stack use, tick configuration, serial transport and reset handling on real hardware. No MCU BSP or secure update implementation is included yet.
 
-Keep reusable device drivers in `hal/`, operating system adapters in `osal/` and board selection in `platforms/`. Add OS abstractions only when a portable service needs them. The OSAL covers time and delay. Tasks and queues remain application-owned.
+Keep shared SDK and host drivers in `platforms/common/`, operating system adapters in `osal/` and target configuration in `platforms/<target>/`. Add OS abstractions only when a portable service needs them. The OSAL covers time and delay. Tasks and queues remain application-owned.
