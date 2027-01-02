@@ -1,5 +1,5 @@
 #include <eveningos/system/console.hpp>
-#include "platform.hpp"
+#include <linux/platform.hpp>
 #include <linux/terminal.hpp>
 #include <cstdio>
 #include <sys/resource.h>
@@ -41,15 +41,15 @@ static int failure(RuntimeResult result) {
 }
 
 int main(int argc, char** argv) {
-    static Host host;
+    static LinuxPlatform platform;
 #ifdef EVENINGOS_FLASH
     if (argc == 3 && std::string_view(argv[1]) == "--format-flash") {
-        if (host.image.emplace().create(argv[2]) &&
-            host.storage.disk.emplace().format(*host.image) == vfs::Error::ok) return 0;
+        if (platform.image.emplace().create(argv[2]) &&
+            platform.storage.disk.emplace().format(*platform.image) == vfs::Error::ok) return 0;
         std::fputs("Cannot create flash image. Choose a new, writable path.\n", stderr);
         return 3;
     }
-    if (argc == 3 && std::string_view(argv[1]) == "--flash") host.path = argv[2];
+    if (argc == 3 && std::string_view(argv[1]) == "--flash") platform.path = argv[2];
     else if (argc != 1) {
         std::fputs("Usage: eveningos [--format-flash NEW_FILE | --flash FILE]\n", stderr);
         return 2;
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     (void)argv;
     if (argc != 1) return 2;
 #endif
-    Runtime runtime(&host);
+    Runtime runtime(&platform);
     if (auto result = runtime.boot(); !result) return failure(result);
 
     LinuxPort port;
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     for (;;) {
         // The session and all command bindings expire before storage does.
         const auto mode = port.raw() ? InputMode::raw : InputMode::cooked;
-        const auto end = console.run(port, host.storage, mode, isatty(STDIN_FILENO), local);
+        const auto end = console.run(port, platform.storage, mode, isatty(STDIN_FILENO), local);
         if (end != Session::reboot) {
             // The Linux process serves a single console. Firmware can keep running.
             if (auto result = runtime.shutdown(); !result) return failure(result);

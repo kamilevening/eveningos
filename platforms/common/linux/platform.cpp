@@ -3,7 +3,7 @@
 
 namespace evening {
 
-bool Host::prepare() {
+bool LinuxPlatform::prepare() {
 #ifdef EVENINGOS_FLASH
     if (path) {
         if (!image && !image.emplace().attach(path)) {
@@ -16,7 +16,7 @@ bool Host::prepare() {
     return storage.prepare([](const char* message) { std::fprintf(stderr, "%s\n", message); });
 }
 
-bool Host::release() {
+bool LinuxPlatform::release() {
 #ifdef EVENINGOS_FLASH
     if (storage.busy()) return false;
     if (storage.disk && image->sync() != storage::Result::ok) return false;

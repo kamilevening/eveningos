@@ -20,10 +20,8 @@ Thumbs.db
 # Local Linux flash image from the quick start
 /eveningos.img
 
-# ESP-IDF generated board configuration
-# Older checkouts may retain an untracked SDK configuration.
-/platforms/boards/esp32c3/sdkconfig*
-/platforms/esp32c3/sdkconfig
-/platforms/esp32c3/sdkconfig.old
+# Generated ESP-IDF target configuration, including older checkout paths.
+/platforms/**/sdkconfig
+/platforms/**/sdkconfig.old
 /tests/esp32c3/sdkconfig*
 /.eveningos/

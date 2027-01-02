@@ -2,11 +2,11 @@
 #include <eveningos/runtime.hpp>
 #include <eveningos/system/storage.hpp>
 #ifdef EVENINGOS_FLASH
-#include <linux/storage.hpp>
+#include "storage.hpp"
 #endif
 
 namespace evening {
-struct Host final : RuntimeHooks {
+struct LinuxPlatform final : RuntimeHooks {
 #ifdef EVENINGOS_FLASH
     const char* path = nullptr;
     std::optional<FlashImage> image;
