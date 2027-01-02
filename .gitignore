@@ -21,7 +21,9 @@ Thumbs.db
 /eveningos.img
 
 # ESP-IDF generated board configuration
-/platforms/boards/esp32c3/sdkconfig
-/platforms/boards/esp32c3/sdkconfig.old
+# Older checkouts may retain an untracked SDK configuration.
+/platforms/boards/esp32c3/sdkconfig*
+/platforms/esp32c3/sdkconfig
+/platforms/esp32c3/sdkconfig.old
 /tests/esp32c3/sdkconfig*
 /.eveningos/

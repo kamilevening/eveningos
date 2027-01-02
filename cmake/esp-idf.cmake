@@ -1,7 +1,8 @@
-cmake_minimum_required(VERSION 3.21)
-set(IDF_TARGET esp32c3)
-set(COMPONENTS main)
-set(PROJECT_VER "0.5.15-dev")
+# Shared ESP-IDF project setup. Keep project() in the board directory so
+# IDF resolves sdkconfig defaults, partitions and main.cpp against that board.
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../hal/esp-idf")
+set(COMPONENTS esp-idf)
+set(PROJECT_VER "0.5.16-dev")
 option(EVENINGOS_VFS "Enable the board filesystem" ON)
 option(EVENINGOS_FLASH "Mount LittleFS alongside RAM storage" ON)
 if(EVENINGOS_VFS AND EVENINGOS_FLASH)
@@ -10,4 +11,3 @@ if(EVENINGOS_VFS AND EVENINGOS_FLASH)
   set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;flash.defaults")
 endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(eveningos)

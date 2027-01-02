@@ -1,4 +1,4 @@
-# EveningOS 0.5.15-dev · Linux and FreeRTOS
+# EveningOS 0.5.16-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -37,7 +37,7 @@ JSON output to stdout (tested with GCC 14). It uses a dedicated
 `build/coverage` directory, clears old execution counters and reports
 uncovered line numbers. Counts merge lines across executables and template
 instantiations. The report covers instrumented lines in core, include, modules,
-platforms and ports. It excludes vendor code, tests and simulator scaffolding.
+platforms, HAL and OSAL. It excludes vendor code, tests and simulator scaffolding.
 It does not measure branch coverage or code omitted from the build.
 
 The clock tests compile the actual FreeRTOS time adapter with controlled
@@ -178,7 +178,7 @@ require a C compiler and build with `LFS_NO_MALLOC`.
 1. Implement [BlockDevice](include/eveningos/storage/block_device.hpp) for
    your storage. Report geometry in bytes and implement synchronous read,
    program, erase and sync. Return `Result::bad_block` for an unusable block
-   and `Result::io` for other failures. See the [Linux image](platforms/linux/image.hpp)
+   and `Result::io` for other failures. See the [Linux image](hal/linux/storage.hpp)
    and [simulator device](tests/memory_flash.hpp). LittleFS maps the callbacks internally
    and uses a block cycle count of 100.
 2. Provide at least two blocks of at least 256 bytes. Each block must contain
@@ -352,7 +352,7 @@ The parent supplies its kernel, port, tasks and board configuration. Subdirector
 
 1. Enable INCLUDE_vTaskDelay. Build with a C++17 standard library and the vendor's FreeRTOS headers. Some SDKs need adjusted include paths.
 2. In one task after scheduler startup, call `runtime.boot()` to initialise the clock and services. Keep all time queries in the same task. Poll uptime at least once per tick wrap (about 49.7 days at 1 kHz with 32-bit ticks). For long idle intervals supply a board monotonic clock instead. Delay requests round up to ticks. The partial first tick means actual elapsed wall time can be shorter.
-3. For a console, link `eveningos_shell` and implement `evening::Console` with synchronous output. Register board-specific diagnostics as commands. Deliver bounded, validated lines without line endings to Shell::execute. Handle Action values externally. Keep the debug shell off production interfaces.
+3. Link `eveningos_console` and provide a `Terminal`. Keep one `SystemConsole` per terminal and call `run` after preparing `SystemStorage`. Pass board diagnostics as an optional command array. The shared session installs portable commands and returns before the platform releases storage. See [Linux](platforms/linux/main.cpp) and [ESP32-C3](platforms/esp32c3/main.cpp).
 4. Check stack use, tick configuration, serial transport and reset handling on real hardware. No MCU BSP or secure update implementation is included yet.
 
-Keep platform headers in ports and platforms. Add OS abstractions only when a portable service needs them. The OSAL covers time and delay. Tasks and queues remain application-owned.
+Keep reusable device drivers in `hal/`, operating system adapters in `osal/` and board selection in `platforms/`. Add OS abstractions only when a portable service needs them. The OSAL covers time and delay. Tasks and queues remain application-owned.

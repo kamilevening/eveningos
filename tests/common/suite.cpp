@@ -6,6 +6,7 @@
 int check_runtime();
 int check_headless();
 int check_commands();
+int check_composition();
 int check_session();
 int check_history();
 int check_arguments();
@@ -43,6 +44,7 @@ constexpr Test tests[] = {
     {"service_graph", check_service_graph},
     {"service_diamond", check_service_diamond},
     {"commands", check_commands},
+    {"composition", check_composition},
     {"session", check_session},
     {"history", check_history},
     {"arguments", check_arguments},

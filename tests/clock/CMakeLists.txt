@@ -5,7 +5,7 @@ add_test(NAME linux_clock COMMAND linux_clock)
 # Recompile only the real time adapter against deterministic kernel calls.
 function(check_tick_rate width rate)
   set(target clock_${width}_${rate})
-  add_executable(${target} rtos.cpp ../../ports/osal/freertos/time.cpp)
+  add_executable(${target} rtos.cpp ../../osal/freertos/time.cpp)
   target_link_libraries(${target} PRIVATE eveningos_core)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_compile_definitions(${target} PRIVATE TEST_TICK_TYPE=std::uint${width}_t TEST_TICK_HZ=${rate})

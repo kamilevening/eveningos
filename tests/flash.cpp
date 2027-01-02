@@ -1,5 +1,5 @@
 #include <eveningos/littlefs/volume.hpp>
-#include "../platforms/linux/image.hpp"
+#include "../hal/linux/storage.hpp"
 #include "streams.hpp"
 #include <cstdlib>
 #include <cstdio>

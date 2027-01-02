@@ -17,7 +17,7 @@ for notes in sorted(build.rglob('*.gcno')):
             relative = path.relative_to(root)
         except ValueError:
             continue
-        if relative.parts[0] not in {'core', 'include', 'platforms', 'ports', 'modules', 'apps'}:
+        if relative.parts[0] not in {'core', 'system', 'include', 'platforms', 'osal', 'hal', 'modules', 'apps'}:
             continue
         for item in src['lines']:
             counts = lines.setdefault(relative, {})

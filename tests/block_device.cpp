@@ -1,5 +1,5 @@
 // This test links only the generic storage target, even in a VFS-free build.
-#include "../platforms/linux/image.hpp"
+#include "../hal/linux/storage.hpp"
 #include <cstdio>
 #include <cstdlib>
 

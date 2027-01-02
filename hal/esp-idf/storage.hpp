@@ -16,9 +16,10 @@ class Partition final : public BlockDevice {
     }
 
 public:
-    bool attach() {
+    bool attach(const char* label) {
+        if (!label || !*label) return false;
         const auto* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
-            ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, "evening");
+            ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, label);
         if (!p || p->readonly || p->encrypted || p->erase_size != 4096 ||
             p->size < 2 * p->erase_size || p->size % p->erase_size) return false;
         part = p;

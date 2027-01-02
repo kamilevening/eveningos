@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+set(IDF_TARGET esp32c3)
+set(EVENINGOS_PLATFORM "ESP32-C3")
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/esp-idf.cmake")
+project(eveningos)

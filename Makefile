@@ -36,18 +36,18 @@ coverage:
 	python3 tests/line_coverage.py build/coverage
 
 # Run after sourcing ESP-IDF's export.sh.
-ESP32C3_DIR := platforms/boards/esp32c3
+ESP32C3_DIR := platforms/esp32c3
 ESP32C3_VFS ?= ON
 ESP32C3_FLASH ?= $(ESP32C3_VFS)
 ifneq ($(filter-out ON OFF,$(ESP32C3_VFS) $(ESP32C3_FLASH)),)
 $(error ESP32C3_VFS and ESP32C3_FLASH accept ON or OFF)
 endif
 ESP32C3_STATE ?= $(CURDIR)/.eveningos/esp32c3.bin
-ESP32C3_BUILD := $(CURDIR)/build/esp32c3
+ESP32C3_BUILD := $(CURDIR)/build/idf/esp32c3
 ifeq ($(ESP32C3_VFS)-$(ESP32C3_FLASH),ON-ON)
 ESP32C3_SAVE := "$(ESP32C3_STATE)"
 else
-ESP32C3_BUILD := $(CURDIR)/build/esp32c3-volatile
+ESP32C3_BUILD := $(CURDIR)/build/idf/esp32c3-volatile
 endif
 ESP32C3_PROBE ?= OFF
 ESP32C3_IDF = idf.py -D EVENINGOS_RESOURCE_PROBE=$(ESP32C3_PROBE) $(FEATURE_FLAGS) -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -D EVENINGOS_FLASH=$(ESP32C3_FLASH) -D EVENINGOS_VFS=$(ESP32C3_VFS) -C "$(ESP32C3_DIR)" -B "$(ESP32C3_BUILD)"
