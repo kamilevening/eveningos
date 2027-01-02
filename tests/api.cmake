@@ -25,11 +25,31 @@ api(terminal terminal)
 api(vfs vfs/file vfs/layout vfs/vfs vfs/volume)
 api(vfs_commands vfs/commands)
 
+# Composition headers are intentionally unavailable to lower layers. Every
+# other public header must participate in the dependency check, even when a
+# new module is disabled in the current build.
+file(GLOB_RECURSE public_headers CONFIGURE_DEPENDS RELATIVE
+     "${EVENINGOS_INCLUDE_DIR}/eveningos" "${EVENINGOS_INCLUDE_DIR}/eveningos/*.hpp")
+list(REMOVE_ITEM public_headers osal.hpp system/storage.hpp system/startup.hpp)
+foreach(header IN LISTS public_headers)
+  if(NOT DEFINED owner_${header})
+    message(FATAL_ERROR "No API owner registered for ${header} in tests/api.cmake")
+  endif()
+endforeach()
+
 function(check_includes target source links)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
-  file(STRINGS "${source}" includes REGEX "^[ \t]*#[ \t]*include[ \t]*[<\"]eveningos/")
+  file(STRINGS "${source}" includes REGEX "^[ \t]*#[ \t]*include[ \t]*[<\"]")
   foreach(line IN LISTS includes)
-    string(REGEX MATCH "eveningos/([^>\"]+)" match "${line}")
+    string(REGEX MATCH "[<\"]([^>\"]+)" match "${line}")
+    set(path "${CMAKE_MATCH_1}")
+    # Relative paths can bypass target include directories and API ownership.
+    if(path MATCHES "(^|/)[.][.](/|$)" OR IS_ABSOLUTE "${path}")
+      message(FATAL_ERROR "${source}: use a declared include directory for ${path}")
+    endif()
+    if(NOT path MATCHES "^eveningos/(.+)$")
+      continue()
+    endif()
     set(header "${CMAKE_MATCH_1}")
     # Branding is generated and the OSAL implementation is selected at link time.
     if(header STREQUAL "branding.hpp" OR header STREQUAL "osal.hpp")

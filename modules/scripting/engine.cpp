@@ -66,7 +66,8 @@ struct Engine::Conditions {
     bool active() const { return !count || blocks[count - 1].active; }
 };
 
-bool Engine::statement(View path, unsigned number, View text, Conditions& flow) {
+bool Engine::directive(View path, unsigned number, View text, Conditions& flow, bool& invoke) {
+    invoke = false;
     const auto split = text.find_first_of(" \t");
     const auto word = text.substr(0, split);
     const auto tail = split == View::npos ? View{} : text.substr(split);
@@ -115,8 +116,8 @@ bool Engine::statement(View path, unsigned number, View text, Conditions& flow) 
         }
         return error(path, number, "variable limit");
     }
-    return dispatcher.execute_script(text, vars) == Action::keep ||
-           error(path, number, "command failed");
+    invoke = true;
+    return true;
 }
 
 bool Engine::execute(vfs::File& file, View path) {
@@ -131,7 +132,12 @@ bool Engine::execute(vfs::File& file, View path) {
         if (!remaining) return error(path, number, "command limit");
         --remaining;
         const auto last = text.find_last_not_of(" \t");
-        return statement(path, number, text.substr(first, last - first + 1), flow);
+        const auto command = text.substr(first, last - first + 1);
+        // Release directive parsing scratch before a nested run enters the dispatcher.
+        bool invoke;
+        if (!directive(path, number, command, flow, invoke)) return false;
+        return !invoke || dispatcher.execute_script(command, {this, lookup}) == Action::keep ||
+               error(path, number, "command failed");
     };
 
     bool cr = false;

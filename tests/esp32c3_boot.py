@@ -118,7 +118,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.22-dev")
+    command(b"version\n", b"EveningOS 0.5.23-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -158,6 +158,22 @@ def check(proc, vfs, flash, restart):
             command(b"echo $DEVICE\r", b"\n$DEVICE\n")
             command(b"write /bin/demo.eos run /bin/demo.eos\r")
             command(b"run /bin/demo.eos\r", b"nesting limit")
+            # Exercise filesystem and interpreter calls at maximum script depth.
+            command(b"write /bin/demo.eos run /bin/b.eos\r")
+            command(b"write /bin/b.eos run /bin/c.eos\r")
+            command(b"write /bin/c.eos cp /bin/b.eos /tmp/copy\r")
+            command(b"run /bin/demo.eos\r")
+            command(b"cat /tmp/copy\r", b"\nrun /bin/c.eos\n")
+            command(b"rm /tmp/copy\r")
+            if lua:
+                command(b"write /bin/c.eos lua /bin/check.lua\r")
+                command(b"write /bin/check.lua local t={} for i=1,20000 do t[i]=i end\r")
+                command(b"run /bin/demo.eos\r", b"/bin/check.lua: out of memory")
+                command(b"write /bin/check.lua print(6*7)\r")
+                command(b"run /bin/demo.eos\r", b"\n42\n")
+                command(b"rm /bin/check.lua\r")
+            command(b"rm /bin/c.eos\r")
+            command(b"rm /bin/b.eos\r")
             command(b"rm /bin/demo.eos\r")
             if flash:
                 if lua:

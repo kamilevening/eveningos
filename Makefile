@@ -68,6 +68,9 @@ esp32c3-size:
 esp32c3-flash:
 	$(ESP32C3_IDF) $(if $(PORT),-p "$(PORT)") flash
 esp32c3-test: esp32c3-image
+ifeq ($(ESP32C3_PROBE),OFF)
+	python3 tests/esp32c3_size.py "$(ESP32C3_BUILD)/eveningos"
+endif
 	ESP32C3_PROBE=$(ESP32C3_PROBE) LUA=$(LUA) SCRIPTING=$(SCRIPTING) CONFIG=$(CONFIG) VI=$(VI) VI_BUFFER=$(VI_BUFFER) HISTORY=$(HISTORY) python3 tests/esp32c3_boot.py $(ESP32C3_VFS) $(ESP32C3_FLASH) $(ESP32C3_RUN)
 
 # Measure the normal image, then run the probes in a separate QEMU build.

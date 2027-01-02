@@ -23,7 +23,7 @@ private:
     Binding bindings[max_variables]{};
     static bool lookup(const void*, vfs::View, vfs::View&);
     struct Conditions;
-    bool statement(vfs::View, unsigned, vfs::View, Conditions&);
+    bool directive(vfs::View, unsigned, vfs::View, Conditions&, bool& invoke);
     bool execute(vfs::File&, vfs::View);
     bool error(vfs::View path, unsigned line, vfs::View reason);
 };
