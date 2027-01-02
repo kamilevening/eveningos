@@ -1,4 +1,8 @@
 #include "platform.hpp"
+#ifdef EVENINGOS_WITH_SCRIPTING
+#include "terminal.hpp"
+#include <eveningos/system/startup.hpp>
+#endif
 #include <eveningos/system/console.hpp>
 #include "esp_system.h"
 #include <cstdio>
@@ -22,6 +26,12 @@ bool Platform::prepare() {
 #endif
     return storage.prepare();
 }
+
+#ifdef EVENINGOS_WITH_SCRIPTING
+void Platform::started() {
+    startup(*storage.fs, terminal);
+}
+#endif
 
 bool Platform::release() {
     return storage.release() && terminal.stop();

@@ -58,6 +58,7 @@ class Host(unittest.TestCase):
         if "pwd" in commands:
             expected.extend("pwd cd ls mkdir cat write touch mv cp rm".split())
         if os.getenv("EVENINGOS_VI") == "ON": expected.append("vi")
+        if os.getenv("EVENINGOS_SCRIPTING") == "ON": expected.append("run")
         self.assertCountEqual(commands, expected)
 
     def test_reboot_starts_a_clean_session(self):
@@ -70,7 +71,7 @@ class Host(unittest.TestCase):
         out = run(' '*96 + 'reboot\nexit\0\n  version \r\n\t\nexit\nversion\n')
         self.assertEqual(out.count('Invalid line'), 2)
         self.assertEqual(out.count('Linux host'), 1)
-        self.assertEqual(out.count('0.5.17-dev'), 1)
+        self.assertEqual(out.count('0.5.18-dev'), 1)
 
     def test_diagnostics(self):
         out = run('ps\nfree\nuptime')

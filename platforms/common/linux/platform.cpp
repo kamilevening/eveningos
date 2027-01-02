@@ -1,4 +1,8 @@
 #include "platform.hpp"
+#ifdef EVENINGOS_WITH_SCRIPTING
+#include "terminal.hpp"
+#include <eveningos/system/startup.hpp>
+#endif
 #include <cstdio>
 
 namespace evening {
@@ -15,6 +19,13 @@ bool LinuxPlatform::prepare() {
 #endif
     return storage.prepare();
 }
+
+#ifdef EVENINGOS_WITH_SCRIPTING
+void LinuxPlatform::started() {
+    LinuxPort terminal;
+    startup(*storage.fs, terminal);
+}
+#endif
 
 bool LinuxPlatform::release() {
 #ifdef EVENINGOS_FLASH

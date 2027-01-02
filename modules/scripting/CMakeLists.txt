@@ -1,0 +1,15 @@
+set(lua "${PROJECT_SOURCE_DIR}/vendor/lua")
+set(core lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject
+         lopcodes lparser lstate lstring ltable ltm lundump lvm lzio)
+list(TRANSFORM core PREPEND "${lua}/")
+list(TRANSFORM core APPEND ".c")
+add_library(eveningos_lua STATIC ${core})
+target_include_directories(eveningos_lua PUBLIC "${lua}")
+# Bound C recursion during parsing on MCU task stacks.
+target_compile_definitions(eveningos_lua PRIVATE LUAI_MAXCCALLS=10)
+eveningos_library(eveningos_scripting include engine.cpp)
+target_link_libraries(eveningos_scripting PUBLIC eveningos_vfs eveningos_terminal PRIVATE eveningos_lua)
+if(TARGET eveningos_shell)
+  eveningos_library(eveningos_script_commands include commands.cpp)
+  target_link_libraries(eveningos_script_commands PUBLIC eveningos_scripting eveningos_shell)
+endif()

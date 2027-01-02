@@ -15,6 +15,28 @@ class Persistence(unittest.TestCase):
         self.image = Path(tmp.name) / "disk.img"
 
 
+    @unittest.skipUnless(os.getenv("TEST_SCRIPTING"), "Scripting disabled")
+    def test_script_lifecycle(self):
+        self.invoke("--format-flash")
+
+        def session(commands):
+            return subprocess.run(["./eveningos", "--flash", self.image], input=commands,
+                                  capture_output=True, text=True, timeout=5, check=True).stdout.splitlines()
+
+        banner = session("exit\n")[0]
+        self.assertEqual(session("""write /etc/rc.eos 'print("ready")'
+write /bin/demo.eos 'print(6*7)'
+reboot
+cd /bin
+run demo.eos
+run nope.eos
+exit
+"""), [banner, "ready", banner, "42", "nope.eos: not found"])
+        self.assertEqual(session("write /etc/rc.eos while true do end\nreboot\nexit\n"),
+                         ["ready", banner, "/etc/rc.eos: execution limit", banner])
+        self.assertEqual(session("rm /etc/rc.eos\nreboot\nexit\n"),
+                         ["/etc/rc.eos: execution limit", banner, banner])
+
     def test_layout_is_lazy_and_persistent(self):
         self.invoke("--format-flash")
         before = self.image.read_bytes()

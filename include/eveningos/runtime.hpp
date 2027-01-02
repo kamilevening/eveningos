@@ -16,6 +16,8 @@ struct RuntimeResult {
 // may be retried after failure. A returning reboot() selects a logical reboot.
 struct RuntimeHooks {
     virtual bool prepare() { return true; }
+    // Called once after successful preparation and service startup, before running.
+    virtual void started() {}
     virtual bool release() { return true; }
     virtual void reboot() {}
 protected:

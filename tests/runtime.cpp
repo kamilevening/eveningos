@@ -45,6 +45,10 @@ struct Platform final : RuntimeHooks {
         events += 'P';
         return ready;
     }
+    void started() override {
+        check_guard(SystemState::starting);
+        events += 'S';
+    }
     bool release() override {
         check_guard(SystemState::stopping);
         events += 'R';
@@ -87,9 +91,9 @@ static int exercise() {
     if (!system.boot() || system.state() != SystemState::running || system.boot() ||
         !system.process() || system.request(SystemRequest::none) ||
         !system.request(SystemRequest::reboot) || !system.request(SystemRequest::reboot) ||
-        system.request(SystemRequest::shutdown) || events != "TPAB") return 7;
+        system.request(SystemRequest::shutdown) || events != "TPABS") return 7;
     events.clear();
-    if (!system.process() || !system.process() || events != "baRXTPAB") return 8;
+    if (!system.process() || !system.process() || events != "baRXTPABS") return 8;
 
     // A failed release cancels reboot. A retry must only repeat release.
     events.clear();
@@ -107,7 +111,7 @@ static int exercise() {
     client.good = false;
     auto restart = system.process();
     if (restart.error != RuntimeError::services || restart.service != "client" ||
-        system.state() != SystemState::fault || events != "TPABbaRXTPABbaR") return 12;
+        system.state() != SystemState::fault || events != "TPABSbaRXTPABbaR") return 12;
 
     events.clear();
     board.clean = false;
@@ -118,7 +122,7 @@ static int exercise() {
     client.good = true;
     if (!system.shutdown() || !system.boot() || !system.request(SystemRequest::shutdown) ||
         !system.process() || system.state() != SystemState::stopped ||
-        events != "TPABbaRRTPABbaR") return 14;
+        events != "TPABbaRRTPABSbaR") return 14;
     return 0;
 }
 

@@ -15,6 +15,7 @@ RuntimeResult Runtime::boot() {
         if (cause != StartResult::ok)
             result = {RuntimeError::services, cause, services->error_service()};
     }
+    if (result && hooks) hooks->started();
     control.finish_boot(bool(result));
     if (!result) return release(result, false);
     return result;

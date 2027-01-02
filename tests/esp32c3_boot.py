@@ -60,7 +60,11 @@ def check(proc, vfs, flash, restart):
             raise SystemExit(f"Unexpected response to {line!r}")
         return response
 
-    if BANNER not in expect():
+    scripting = vfs and os.getenv("SCRIPTING") == "ON"
+    initial = expect()
+    if restart and scripting and b"rc-ready\n" not in initial:
+        raise SystemExit("Missing cold-start script output")
+    if BANNER not in initial:
         raise SystemExit("Missing boot banner")
     editor = vfs and os.getenv("VI", "ON").upper() in ("ON", "1", "YES", "TRUE")
     target = b"/var/vi.txt" if flash else b"/data/vi.txt"
@@ -114,7 +118,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.17-dev")
+    command(b"version\n", b"EveningOS 0.5.18-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -133,6 +137,16 @@ def check(proc, vfs, flash, restart):
         if b"pwd - " not in help_text:
             raise SystemExit("Missing VFS commands")
         command(b"ls\r", b"\nbin/\netc/\nvar/\ntmp/\ndev/\n" + prompt)
+        if scripting:
+            command(b"""write /bin/demo.eos 'print(6*7)'\r""")
+            command(b"run /bin/demo.eos\r", b"\n42\n")
+            command(b"write /bin/demo.eos while true do end\r")
+            command(b"run /bin/demo.eos\r", b"execution limit")
+            command(b"rm /bin/demo.eos\r")
+            if flash:
+                command(b"""write /etc/rc.eos 'print("rc-ready")'\r""")
+        elif b"run - " in help_text:
+            raise SystemExit("Scripting was disabled")
         command(b"mkdir /data/docs\r")
         command(b"ls /dev\r", b"\nnull\n")
         command(b"write /dev/null discarded\r")
@@ -214,6 +228,8 @@ def check(proc, vfs, flash, restart):
         prompt = b"board> "
     send(b"reboot\r")
     boot = transition(prompt)
+    if scripting and flash and boot.count(b"rc-ready\n") != 1:
+        raise SystemExit("Expected startup script once per reboot")
     if BANNER not in boot or b"RTC_SW_CPU_RST" not in boot:
         raise SystemExit("Missing CPU reboot")
     # A stale history would recall the reboot command here.

@@ -3,6 +3,9 @@
 #include "persistence.hpp"
 #include <cstdio>
 
+#ifdef EVENINGOS_WITH_SCRIPTING
+int check_scripting();
+#endif
 int check_runtime();
 int check_headless();
 int check_commands();
@@ -40,6 +43,9 @@ struct Test {
 };
 constexpr Test tests[] = {
     {"runtime", check_runtime},
+#ifdef EVENINGOS_WITH_SCRIPTING
+    {"scripting", check_scripting},
+#endif
     {"headless_ram", check_headless},
     {"services", validation::check_services},
     {"service_graph", check_service_graph},

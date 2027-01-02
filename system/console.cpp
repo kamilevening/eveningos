@@ -39,6 +39,9 @@ Session SystemConsole::session(Terminal& port, [[maybe_unused]] SystemStorage& s
     if (vfs::install(shell, *storage.fs) != Registration::ok)
         return Session::setup_error;
 #endif
+#ifdef EVENINGOS_WITH_SCRIPTING
+    if (scripting::install(shell, *storage.fs) != Registration::ok) return Session::setup_error;
+#endif
     // The editor and shell share the decoder, including pending CRLF bytes.
     KeyReader keys(port);
 #ifdef EVENINGOS_WITH_VI

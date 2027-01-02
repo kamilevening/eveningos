@@ -27,6 +27,9 @@ private:
 #endif
     SystemStorage storage;
     bool prepare() override;
+#ifdef EVENINGOS_WITH_SCRIPTING
+    void started() override;
+#endif
     bool release() override;
     void reboot() override;
 };

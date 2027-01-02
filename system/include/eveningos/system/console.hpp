@@ -1,5 +1,8 @@
 #pragma once
 #include <eveningos/session.hpp>
+#ifdef EVENINGOS_WITH_SCRIPTING
+#include <eveningos/scripting/commands.hpp>
+#endif
 #include <eveningos/system/storage.hpp>
 #include <eveningos/system/commands.hpp>
 #ifdef EVENINGOS_WITH_VFS
@@ -26,6 +29,9 @@ class SystemConsole {
     static constexpr auto required = Shell::builtin_count + system_command_count
 #ifdef EVENINGOS_WITH_VFS
         + vfs::command_count
+#endif
+#ifdef EVENINGOS_WITH_SCRIPTING
+        + scripting::command_count
 #endif
 #ifdef EVENINGOS_WITH_VI
         + vi::command_count

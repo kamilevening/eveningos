@@ -1,4 +1,4 @@
-# EveningOS 0.5.17-dev · Linux and FreeRTOS
+# EveningOS 0.5.18-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -29,6 +29,24 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 | make sim | Host and C++ checks plus a scripted task on the FreeRTOS POSIX scheduler |
 | make run | Native interactive Linux shell |
 | make clean | Remove local build outputs |
+
+### Optional Lua scripts
+
+Use `make SCRIPTING=ON` or `make esp32c3-qemu SCRIPTING=ON` with VFS enabled.
+On Linux, use a persistent image for startup across processes. Run `make test-all SCRIPTING=ON` for all targets.
+
+```text
+write /bin/demo.eos 'for i=1,3 do print(i) end'
+run /bin/demo.eos
+write /etc/rc.eos 'print("ready")'
+reboot
+```
+
+The runtime runs the optional `/etc/rc.eos` once after service startup. Failures are reported and boot continues.
+Each file gets a fresh Lua 5.4 state with 32-bit numbers, language primitives and `print`.
+No standard libraries or host file access are exposed. Limits per run are 4 KiB each for source and output,
+32 KiB for Lua allocations and 50,000 VM instructions. Use trusted scripts. The ESP32-C3 scripting profile
+reserves a 16 KiB main task stack. See [Lua licence](vendor/lua/lua.h).
 
 ### Coverage and host checks
 

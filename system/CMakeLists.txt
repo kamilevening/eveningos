@@ -1,3 +1,11 @@
+if(TARGET eveningos_scripting)
+  eveningos_library(eveningos_startup include startup.cpp)
+  target_link_libraries(eveningos_startup PUBLIC eveningos_scripting)
+endif()
+if(NOT TARGET eveningos_shell)
+  return()
+endif()
+
 # Compile each session with exactly the features its consumers see.
 function(eveningos_session_target target)
   eveningos_library(${target} include console.cpp storage.cpp)
@@ -22,3 +30,8 @@ if(TARGET eveningos_littlefs AND TARGET eveningos_config)
   eveningos_feature(eveningos_config EVENINGOS_WITH_CONFIG)
 endif()
 eveningos_feature(eveningos_vi_commands EVENINGOS_WITH_VI)
+
+if(TARGET eveningos_script_commands)
+  eveningos_feature(eveningos_script_commands EVENINGOS_WITH_SCRIPTING)
+  target_link_libraries(eveningos_console PUBLIC eveningos_startup)
+endif()
