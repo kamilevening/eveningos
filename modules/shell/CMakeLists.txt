@@ -1,4 +1,4 @@
-eveningos_library(eveningos_shell include session.cpp)
+eveningos_library(eveningos_shell "${EVENINGOS_INCLUDE_DIR}" session.cpp)
 target_link_libraries(eveningos_shell PUBLIC eveningos_commands)
 
 set(EVENINGOS_HISTORY_SIZE 5 CACHE STRING "Commands retained per interactive session (0 disables history)")

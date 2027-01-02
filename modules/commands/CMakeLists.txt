@@ -5,7 +5,7 @@ if(NOT EVENINGOS_COMMAND_CAPACITY MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "EVENINGOS_COMMAND_CAPACITY must be a positive integer")
 endif()
 
-eveningos_library(eveningos_commands include dispatcher.cpp arguments.cpp)
+eveningos_library(eveningos_commands "${EVENINGOS_INCLUDE_DIR}" dispatcher.cpp arguments.cpp)
 if(EVENINGOS_STATIC_COMMANDS)
   target_compile_definitions(eveningos_commands PUBLIC EVENINGOS_STATIC_COMMANDS)
 endif()

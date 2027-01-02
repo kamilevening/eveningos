@@ -1,5 +1,5 @@
 if(TARGET eveningos_scripting)
-  eveningos_library(eveningos_startup include startup.cpp)
+  eveningos_library(eveningos_startup "${EVENINGOS_INCLUDE_DIR}" startup.cpp)
   target_link_libraries(eveningos_startup PUBLIC eveningos_scripting eveningos_system_commands eveningos_vfs_commands)
   if(TARGET eveningos_lua_commands)
     target_link_libraries(eveningos_startup PRIVATE eveningos_lua_commands)

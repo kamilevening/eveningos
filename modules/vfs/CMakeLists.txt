@@ -3,12 +3,11 @@ if(NOT EVENINGOS_OPEN_FILES MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "Invalid open file limit")
 endif()
 
-# Only the adapter publishes this module's commands.hpp.
-eveningos_library(eveningos_vfs "${PROJECT_SOURCE_DIR}/include" vfs.cpp file.cpp layout.cpp)
+eveningos_library(eveningos_vfs "${EVENINGOS_INCLUDE_DIR}" vfs.cpp file.cpp layout.cpp)
 target_compile_definitions(eveningos_vfs PUBLIC EVENINGOS_OPEN_FILES=${EVENINGOS_OPEN_FILES})
 
 if(TARGET eveningos_commands)
-  eveningos_library(eveningos_vfs_commands include commands.cpp)
+  eveningos_library(eveningos_vfs_commands "${EVENINGOS_INCLUDE_DIR}" commands.cpp)
   target_link_libraries(eveningos_vfs_commands PUBLIC eveningos_vfs eveningos_commands)
   set_target_properties(eveningos_vfs_commands PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()

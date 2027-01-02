@@ -6,7 +6,10 @@
 #ifdef EVENINGOS_WITH_SCRIPTING
 int check_scripting();
 #endif
-#ifdef EVENINGOS_WITH_LUA
+#if defined(CHECK_LUA) != defined(EVENINGOS_WITH_LUA)
+#error "Lua test profile and system command registration disagree"
+#endif
+#ifdef CHECK_LUA
 int check_lua();
 #endif
 int check_runtime();
@@ -46,7 +49,7 @@ struct Test {
 };
 constexpr Test tests[] = {
     {"runtime", check_runtime},
-#ifdef EVENINGOS_WITH_LUA
+#ifdef CHECK_LUA
     {"lua", check_lua},
 #endif
 #ifdef EVENINGOS_WITH_SCRIPTING

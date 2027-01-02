@@ -1,4 +1,4 @@
-# EveningOS 0.5.19-dev · Linux and FreeRTOS
+# EveningOS 0.5.20-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -23,6 +23,7 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 
 | Command | What runs |
 |---|---|
+| make test-all | Linux, FreeRTOS simulator and ESP32-C3 QEMU with Lua enabled and disabled, plus minimal firmware and branding checks. Source ESP-IDF first. |
 | make test | Shell, registry, service and optional VFS checks plus a standalone application |
 | make coverage | Rebuild the simulator suite with GCC and report first-party C++ line coverage |
 | make esp32c3-audit | Report image and static RAM bytes, then measure stack and heap headroom in a separate QEMU test build |
@@ -293,6 +294,8 @@ thread synchronisation.
 A move transfers ownership. Keep the VFS and volume alive until all handles close. Destruction closes automatically. Call `flush()` to synchronise and `close()` explicitly to observe final errors. Close releases the slot even on failure. See [stream tests](tests/streams.hpp) and [backend hooks](include/eveningos/vfs/volume.hpp).
 
 ## Adding a command
+
+Public module headers live under `include/eveningos/`. Link the owning CMake target for each API you use. App and platform headers stay local.
 
 Link `eveningos_shell` for the shell. It starts with `help` only. Link `eveningos_system_commands` and call `register_system(shell)` from `<eveningos/system/commands.hpp>` for `version`, `uptime`, `echo`, `reboot` and `exit`. Platform code registers `ps` and `free` independently.
 

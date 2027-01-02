@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.5.19 LANGUAGES CXX)
+project(EveningOS VERSION 0.5.20 LANGUAGES CXX)
 # Some SDKs wrap project() and leave PROJECT_IS_TOP_LEVEL set in subprojects.
 set(EVENINGOS_STANDALONE OFF)
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
@@ -18,6 +18,7 @@ foreach(key EVENINGOS_PRODUCT EVENINGOS_PROMPT)
 endforeach()
 configure_file(branding.hpp.in generated/eveningos/branding.hpp @ONLY)
 
+set(EVENINGOS_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/include")
 function(eveningos_library target headers)
   add_library(${target} STATIC ${ARGN})
   target_include_directories(${target} PUBLIC "${headers}")
@@ -148,10 +149,12 @@ if(EVENINGOS_SHELL)
   target_link_libraries(command_checks PRIVATE eveningos_core eveningos_system_commands eveningos_service_commands)
   add_test(NAME commands COMMAND command_checks)
 
-  # Each consumer sees only the command headers provided by its target.
+  # Each client links only the command adapter it exercises.
   foreach(module shell system_commands service_commands vfs_commands)
     if(TARGET eveningos_${module})
       add_executable(check_${module} tests/command_modules.cpp)
+      string(TOUPPER "${module}" check_name)
+      target_compile_definitions(check_${module} PRIVATE CHECK_${check_name})
       target_link_libraries(check_${module} PRIVATE eveningos_${module})
       add_test(NAME isolated_${module} COMMAND check_${module} ${module})
     endif()
@@ -307,3 +310,4 @@ if(TARGET eveningos_shell AND TARGET eveningos_ramfs AND TARGET eveningos_little
 endif()
 
 include(tests/layers.cmake)
+include(tests/api.cmake)

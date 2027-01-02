@@ -17,6 +17,8 @@ with subprocess.Popen([sys.executable, *sys.argv[1:]], stdin=subprocess.DEVNULL,
     sys.stdout.buffer.write(output)
     runs = re.findall(rb"^RUN (\w+)", output, re.MULTILINE)
     totals = re.findall(rb"^PASS (\d+) common checks", output, re.MULTILINE)
+    if (os.getenv("LUA", "OFF") == "ON") != (b"lua" in runs):
+        raise SystemExit("ESP32-C3 Lua test registration does not match the requested profile")
     if (proc.returncode or not runs or len(set(runs)) != len(runs) or
             totals != [str(len(runs)).encode()] or b"FAIL " in output or
             b"EveningOS: stopped" not in output):

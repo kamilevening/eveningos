@@ -78,16 +78,24 @@ esp32c3-audit: esp32c3
 
 # The self-test image has its own SDK configuration, build tree and flash.
 ESP32C3_TEST_BUILD := $(CURDIR)/build/esp32c3-tests
-.PHONY: esp32c3-common test-all
+.PHONY: esp32c3-common test-all test-profile
 esp32c3-common:
 	idf.py $(FEATURE_FLAGS) -D EVENINGOS_HISTORY_SIZE=$(HISTORY) -C tests/esp32c3 -B "$(ESP32C3_TEST_BUILD)" build
 	cd "$(ESP32C3_TEST_BUILD)" && python3 -m esptool --chip esp32c3 merge_bin -o qemu_flash.bin --fill-flash-size 2MB @flash_args
-	python3 tests/esp32c3_common.py $(ESP32C3_DIR)/qemu.py "$(ESP32C3_TEST_BUILD)/qemu_flash.bin"
+	LUA=$(LUA) python3 tests/esp32c3_common.py $(ESP32C3_DIR)/qemu.py "$(ESP32C3_TEST_BUILD)/qemu_flash.bin"
 
+# Run serially even with make -j. The Linux and simulator presets share their
+# build directories across profiles. Finish with the normal Lua-free build.
 test-all:
+	$(MAKE) test-profile LUA=ON SCRIPTING=ON VI=ON CONFIG=ON
+	$(MAKE) test-profile LUA=OFF SCRIPTING=ON VI=ON CONFIG=ON
+	$(MAKE) esp32c3-test LUA=OFF ESP32C3_VFS=OFF ESP32C3_FLASH=OFF ESP32C3_BUILD="$(CURDIR)/build/idf/test-minimal"
+	sh tests/branding.sh
+
+test-profile:
+	@echo "=== EveningOS tests (LUA=$(LUA)) ==="
 	$(MAKE) test
 	$(MAKE) sim
 	$(MAKE) esp32c3-common
-	$(MAKE) esp32c3-test ESP32C3_VFS=OFF ESP32C3_FLASH=OFF
-	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=OFF
-	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=ON
+	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=OFF ESP32C3_BUILD="$(CURDIR)/build/idf/test-ram-$(LUA)"
+	$(MAKE) esp32c3-test ESP32C3_VFS=ON ESP32C3_FLASH=ON ESP32C3_BUILD="$(CURDIR)/build/idf/test-flash-$(LUA)"

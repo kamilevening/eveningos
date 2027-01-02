@@ -2,7 +2,7 @@
 # IDF resolves sdkconfig defaults, partitions and main.cpp against that target.
 list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}")
 set(COMPONENTS esp-idf)
-set(PROJECT_VER "0.5.19-dev")
+set(PROJECT_VER "0.5.20-dev")
 option(EVENINGOS_VFS "Enable the target filesystem" ON)
 option(EVENINGOS_FLASH "Mount LittleFS alongside RAM storage" ON)
 option(EVENINGOS_SCRIPTING "Native command files and startup with VFS" ON)
