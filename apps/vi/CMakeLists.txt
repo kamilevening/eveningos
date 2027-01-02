@@ -6,3 +6,6 @@ target_compile_definitions(eveningos_vi PUBLIC EVENINGOS_VI_BUFFER=${EVENINGOS_V
 target_link_libraries(eveningos_vi PUBLIC eveningos_terminal eveningos_vfs)
 eveningos_library(eveningos_vi_commands include commands.cpp)
 target_link_libraries(eveningos_vi_commands PUBLIC eveningos_vi eveningos_shell)
+if(EVENINGOS_CONFIG)
+  target_sources(eveningos_vi PRIVATE config.cpp)
+endif()

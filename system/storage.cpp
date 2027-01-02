@@ -2,7 +2,7 @@
 
 namespace evening {
 
-bool SystemStorage::prepare([[maybe_unused]] void (*warn)(const char*)) {
+bool SystemStorage::prepare() {
 #ifdef EVENINGOS_WITH_VFS
     vfs::Volume *ram = nullptr, *persistent = nullptr, *system = nullptr;
 #ifdef EVENINGOS_RAMFS
@@ -15,10 +15,6 @@ bool SystemStorage::prepare([[maybe_unused]] void (*warn)(const char*)) {
     system = &proc;
 #endif
     if (layout.install(fs.emplace(), ram, persistent, system) != vfs::Error::ok) return false;
-#ifdef EVENINGOS_WITH_CONFIG
-    if (config::load(*fs, settings) != vfs::Error::ok && warn)
-        warn("Ignoring invalid boot configuration, using defaults");
-#endif
 #endif
     return true;
 }

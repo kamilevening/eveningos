@@ -20,7 +20,7 @@ bool Platform::prepare() {
         return false;
     }
 #endif
-    return storage.prepare([](const char* message) { std::puts(message); });
+    return storage.prepare();
 }
 
 bool Platform::release() {
@@ -51,7 +51,7 @@ void Platform::run() {
         std::puts("\036EveningOS: boot failed");
         return;
     }
-    static SystemConsole console;
+    static SystemConsole console([](const char* message) { std::puts(message); });
     while (runtime.state() == SystemState::running) {
         // Session bindings expire before the runtime releases the mounts.
         const auto end = console.run(terminal, storage, InputMode::raw);

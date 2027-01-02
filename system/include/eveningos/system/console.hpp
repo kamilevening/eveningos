@@ -13,6 +13,10 @@ namespace evening {
 // Give each terminal its own buffers. A board can place these in static
 // storage without retaining any command context across a reboot.
 class SystemConsole {
+    using Warning = void (*)(const char*);
+#ifdef EVENINGOS_WITH_CONFIG
+    Warning warn;
+#endif
     HistoryBuffer history;
 #ifdef EVENINGOS_WITH_VI
     vi::Workspace workspace;
@@ -28,6 +32,7 @@ class SystemConsole {
     static_assert(Shell::capacity >= required, "Increase EVENINGOS_COMMAND_CAPACITY");
     Session session(Terminal&, SystemStorage&, InputMode, bool, const Command*, std::size_t);
 public:
+    explicit SystemConsole(Warning = nullptr);
     [[nodiscard]] Session run(Terminal& port, SystemStorage& storage, InputMode mode,
                               bool prompt = true);
 

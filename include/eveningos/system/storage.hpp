@@ -11,9 +11,6 @@
 #ifdef EVENINGOS_FLASH
 #include <eveningos/littlefs/volume.hpp>
 #endif
-#ifdef EVENINGOS_WITH_CONFIG
-#include <eveningos/config.hpp>
-#endif
 #endif
 
 namespace evening {
@@ -32,12 +29,9 @@ struct SystemStorage {
 #endif
     vfs::Layout layout;
     std::optional<vfs::Vfs> fs;
-#ifdef EVENINGOS_WITH_CONFIG
-    config::Settings settings;
-#endif
 #endif
 
-    bool prepare(void (*warn)(const char*));
+    bool prepare();
     bool busy() const;
     bool release();
 };

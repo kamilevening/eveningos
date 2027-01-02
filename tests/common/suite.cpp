@@ -13,6 +13,7 @@ int check_arguments();
 int check_terminal();
 #ifdef EVENINGOS_WITH_CONFIG
 int check_config();
+int check_console_config();
 #endif
 #ifdef EVENINGOS_WITH_VI
 int check_vi();
@@ -51,6 +52,7 @@ constexpr Test tests[] = {
     {"terminal", check_terminal},
 #ifdef EVENINGOS_WITH_CONFIG
     {"config", check_config},
+    {"console_config", check_console_config},
 #endif
 #ifdef EVENINGOS_WITH_VI
     {"vi", check_vi},

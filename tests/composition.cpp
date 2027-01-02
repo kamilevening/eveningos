@@ -24,7 +24,7 @@ TEST_ENTRY(composition)() {
     Port port;
     if (console.run(port, storage, InputMode::cooked) != Session::setup_error ||
         !port.output.empty()) return 1;
-    if (!storage.prepare(nullptr)) return 2;
+    if (!storage.prepare()) return 2;
     port.input = "help\nwrite /tmp/msg ready\nreboot\n";
     if (console.run(port, storage, InputMode::cooked, false) != Session::reboot ||
         port.output.find("pwd - ") == std::string::npos ||
@@ -34,7 +34,7 @@ TEST_ENTRY(composition)() {
 #else
     if (port.output.find("vi - ") != std::string::npos) return 5;
 #endif
-    if (!storage.release() || !storage.prepare(nullptr)) return 6;
+    if (!storage.release() || !storage.prepare()) return 6;
     port.output.clear();
     port.input = "cat /tmp/msg\nexit\n";
     if (console.run(port, storage, InputMode::cooked, false) != Session::closed ||

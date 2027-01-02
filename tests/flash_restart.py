@@ -55,12 +55,18 @@ class Persistence(unittest.TestCase):
         self.assertTrue(session(b"").stdout.endswith(b"lab> "))
         # A bad new file must not silently re-enable stale legacy settings.
         self.assertTrue(session(b"write /etc/eveningos.conf prompt=new>\nreboot\n").stdout.endswith(b"new> "))
-        self.assertTrue(session(b"write /etc/eveningos.conf vi.rows=999\nreboot\n").stdout.endswith(original))
+        self.assertTrue(session(b"write /etc/eveningos.conf prompt=\nreboot\n").stdout.endswith(original))
         self.assertTrue(session(b"rm /etc/eveningos.conf\nreboot\n").stdout.endswith(b"lab> "))
-        invalid = session(b"write /flash/eveningos.conf vi.rows=999\nreboot\n")
+        # A malformed dedicated file must suppress its own legacy fallback.
+        self.assertTrue(session(b"write /etc/shell.config prompt=current>\nreboot\n").stdout.endswith(b"current> "))
+        self.assertTrue(session(b"write /etc/vi.config rows=999\nreboot\n").stdout.endswith(b"current> "))
+        self.assertTrue(session(b"").stdout.endswith(b"current> "))
+        self.assertTrue(session(b"write /etc/shell.config prompt=\nreboot\n").stdout.endswith(original))
+        self.assertTrue(session(b"rm /etc/shell.config\nrm /etc/vi.config\nreboot\n").stdout.endswith(b"lab> "))
+        invalid = session(b"write /flash/eveningos.conf prompt=\nreboot\n")
         self.assertTrue(invalid.stdout.endswith(original))
         self.assertIn(b"Ignoring invalid boot configuration", invalid.stderr)
-        self.assertEqual(self.invoke("--flash", "cat /flash/eveningos.conf\n"), ["vi.rows=999"])
+        self.assertEqual(self.invoke("--flash", "cat /flash/eveningos.conf\n"), ["prompt="])
 
     @unittest.skipUnless(os.getenv("TEST_CONFIG_VI"), "Requires vi and persistent settings")
     def test_edit_boot_settings(self):

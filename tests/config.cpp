@@ -6,34 +6,35 @@
 TEST_ENTRY(config)() {
     using namespace evening;
     using namespace vfs;
+    struct Example {
+        std::string name;
+        bool accept(View key, View value) {
+            if (key != "name" || !name.empty()) return false;
+            name.assign(value.data(), value.size());
+            return true;
+        }
+    } settings;
     RamVolume<1, 300> volume;
     Vfs fs;
-    config::Settings settings;
-    constexpr auto path = "/flash/eveningos.conf";
-    auto defaults = [&] { return !*settings.prompt && !settings.vi_rows && !fs.has_open_files(); };
-    if (fs.mount("flash", volume) != Error::ok || config::load(fs, settings) != Error::ok ||
-        !defaults()) return 1;
+    constexpr auto path = "/etc/example.config";
+    auto load = [&] { return config::load(fs, path, settings); };
+    if (fs.mount("etc", volume) != Error::ok || load() != Error::missing) return 1;
     auto read = [&](View text, Error expected = Error::ok) {
-        return fs.replace(path, text) == Error::ok && config::load(fs, settings) == expected &&
+        return fs.replace(path, text) == Error::ok && load() == expected &&
                !fs.has_open_files();
     };
-    if (!read("# boot\r\n prompt = my board> \r\n\tvi.rows=22") ||
-        View(settings.prompt) != "my board> " || settings.vi_rows != 22) return 2;
-    if (!read("vi.rows=1") || *settings.prompt || settings.vi_rows != 1) return 3;
-    if (!read("") || !defaults()) return 4;
-    for (auto text : {"prompt=ok\nvi.rows=0", "vi.rows=23", "vi.rows=-1", "vi.rows=3x",
-                      "unknown=1", "prompt", "prompt= ", "prompt=a\nprompt=b",
-                      "vi.rows=2\nvi.rows=3", "prompt=\033[2J", "prompt=ab\tcd"})
-        if (!read(text, Error::invalid) || !defaults()) return 5;
-    if (!read(View("prompt=a\0b", 10), Error::invalid) || !defaults()) return 6;
-    if (!read("prompt=" + std::string(32, 'a')) || View(settings.prompt).size() != 33) return 7;
-    if (!read("prompt=" + std::string(33, 'a'), Error::invalid) || !defaults()) return 8;
-    if (!read("#" + std::string(255, 'x'))) return 9;
-    if (!read("#" + std::string(256, 'x'), Error::too_large) || !defaults()) return 10;
-    if (!read("prompt=ok")) return 11;
+    if (!read("# example\r\n\tname = a=b \t\r\n") || settings.name != "a=b") return 2;
+    if (!read("") || !settings.name.empty()) return 3;
+    for (auto text : {"name=x\nname=y", "unknown=1", "name", "name= ", "=x",
+                      "name=\033[2J", "name=x\ninvalid", "name=a\r", "name=\x80"})
+        if (!read(text, Error::invalid) || !settings.name.empty()) return 4;
+    if (!read(View("name=a\0b", 8), Error::invalid)) return 5;
+    if (!read("#" + std::string(255, 'x'))) return 6;
+    if (!read("#" + std::string(256, 'x'), Error::too_large)) return 7;
+    if (!read("name=ok")) return 8;
     auto held = fs.open(path);
-    if (!held || config::load(fs, settings) != Error::busy || *settings.prompt) return 12;
+    if (!held || load() != Error::busy || !settings.name.empty()) return 9;
     if (held.close() != Error::ok || fs.remove(path) != Error::ok ||
-        config::load(fs, settings) != Error::ok || !defaults()) return 13;
+        load() != Error::missing || fs.has_open_files()) return 10;
     return 0;
 }

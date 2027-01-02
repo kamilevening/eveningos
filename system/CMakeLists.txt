@@ -1,6 +1,6 @@
 # Compile each session with exactly the features its consumers see.
 function(eveningos_session_target target)
-  eveningos_library(${target} "${PROJECT_SOURCE_DIR}/include" console.cpp storage.cpp)
+  eveningos_library(${target} include console.cpp storage.cpp)
   target_link_libraries(${target} PUBLIC eveningos_core eveningos_system_commands)
 endfunction()
 
@@ -18,7 +18,8 @@ eveningos_feature(eveningos_vfs_commands EVENINGOS_WITH_VFS)
 eveningos_feature(eveningos_ramfs EVENINGOS_RAMFS)
 eveningos_feature(eveningos_procfs EVENINGOS_PROCFS)
 eveningos_feature(eveningos_littlefs EVENINGOS_FLASH)
-if(TARGET eveningos_littlefs)
+if(TARGET eveningos_littlefs AND TARGET eveningos_config)
+  target_sources(eveningos_console PRIVATE config.cpp)
   eveningos_feature(eveningos_config EVENINGOS_WITH_CONFIG)
 endif()
 eveningos_feature(eveningos_vi_commands EVENINGOS_WITH_VI)

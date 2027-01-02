@@ -13,7 +13,7 @@ bool LinuxPlatform::prepare() {
         if (storage.disk.emplace().mount(*image) != vfs::Error::ok) return false;
     }
 #endif
-    return storage.prepare([](const char* message) { std::fprintf(stderr, "%s\n", message); });
+    return storage.prepare();
 }
 
 bool LinuxPlatform::release() {

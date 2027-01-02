@@ -77,7 +77,8 @@ def check(proc, vfs, flash, restart):
         command(b"rm /flash/log/after\r")
         command(b"rm /flash/log\r")
         if config:
-            command(b"write /etc/eveningos.conf vi.rows=3\r")
+            command(b"rm /etc/shell.config\r")
+            command(b"write /etc/vi.config rows=3\r")
             prompt = PROMPT
             send(b"reboot\r")
             transition(prompt)
@@ -87,7 +88,7 @@ def check(proc, vfs, flash, restart):
                     raise SystemExit("Configured vi viewport missing")
                 send(b":q\r")
                 expect()
-            command(b"rm /etc/eveningos.conf\r")
+            command(b"rm /etc/vi.config\r")
         send(b"exit\r")
         transition(b"EveningOS: stopped")
         return
@@ -113,7 +114,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.16-dev")
+    command(b"version\n", b"EveningOS 0.5.17-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -209,7 +210,7 @@ def check(proc, vfs, flash, restart):
     if int(re.search(rb"(\d+) ms", second)[1]) <= int(re.search(rb"(\d+) ms", first)[1]):
         raise SystemExit("Clock stalled")
     if config:
-        command(b"write /etc/eveningos.conf prompt=board>\r")
+        command(b"write /etc/shell.config prompt=board>\r")
         prompt = b"board> "
     send(b"reboot\r")
     boot = transition(prompt)

@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     if (auto result = runtime.boot(); !result) return failure(result);
 
     LinuxPort port;
-    static SystemConsole console;
+    static SystemConsole console([](const char* message) { std::fprintf(stderr, "%s\n", message); });
     const Command local[] = {Command::bind<Processes>(), Command::bind<Memory>()};
     for (;;) {
         // The session and all command bindings expire before storage does.

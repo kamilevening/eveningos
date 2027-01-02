@@ -1,15 +1,23 @@
 #pragma once
 #include <eveningos/vfs/vfs.hpp>
-#include <cstdint>
 
 namespace evening::config {
-struct Settings {
-    // Leave unset values to the consumer's build defaults.
-    char prompt[34]{}; // 32 printable characters, a space and terminator
-    std::uint8_t vi_rows = 0;
-};
+namespace detail {
+using Accept = bool (*)(void*, vfs::View, vfs::View);
+vfs::Error read(vfs::Vfs&, vfs::View path, void*, Accept);
+}
 
-// Reset on every boot. Missing files are normal. Reject a bad file as a unit.
-vfs::Error load(vfs::Vfs&, Settings&);
-vfs::Error load(vfs::Vfs&, Settings&, vfs::View path);
+// The owner validates keys and copies any retained values. Views expire after
+// parsing. Only a complete file replaces defaults, including on repeated loads.
+// Preserve Error::missing so callers can distinguish absence from a bad file.
+template<class Settings>
+vfs::Error load(vfs::Vfs& fs, vfs::View path, Settings& out) {
+    Settings next{};
+    const auto rc = detail::read(fs, path, &next,
+        [](void* data, vfs::View key, vfs::View value) {
+            return static_cast<Settings*>(data)->accept(key, value);
+        });
+    out = rc == vfs::Error::ok ? next : Settings{};
+    return rc;
+}
 }

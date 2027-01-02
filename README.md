@@ -1,4 +1,4 @@
-# EveningOS 0.5.16-dev · Linux and FreeRTOS
+# EveningOS 0.5.17-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -77,7 +77,7 @@ rm archive
 - `/bin` holds scripts, `/etc` holds configuration and `/var` holds application data. They share LittleFS when mounted, otherwise RAM. Empty roots allocate no flash blocks.
 - `/tmp` uses RAM. `/data` remains an alias. Linux keeps RAM files across a logical reboot until the process exits. An ESP32-C3 reset clears RAM.
 - `/dev/null` discards writes and reads as empty. `/flash` still accesses legacy files. A legacy file named `bin`, `etc` or `var` blocks the matching root until renamed and rebooted.
-- Boot settings use `/etc/eveningos.conf` when enabled. Only a missing file triggers fallback to `/flash/eveningos.conf`.
+- Set `prompt=lab>` in `/etc/shell.config` and `rows=8` (1–22) in `/etc/vi.config`. Reboot to apply. Each missing file falls back to `/etc/eveningos.conf`, then `/flash/eveningos.conf` (legacy keys `prompt` and `vi.rows`). An empty or invalid file selects defaults for its owner.
 - `/proc` generates read-only values when read. The uptime unit is milliseconds.
 - `cd` without arguments returns to root. `ls` defaults to the current directory. `write` replaces one file with the remaining text on that line. Use `write FILE ""` to empty it. The shell trims outer whitespace and accepts up to 95 bytes per line. `rm` removes a file or empty directory and protects active directories and mount points.
 - Use ASCII letters, digits, periods, underscores or hyphens for names. Paths resolve lexically before lookup, including repeated separators, `.` and `..`. A parent above root is rejected. There are no links, wildcards or redirection.

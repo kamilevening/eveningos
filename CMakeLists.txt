@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.5.16 LANGUAGES CXX)
+project(EveningOS VERSION 0.5.17 LANGUAGES CXX)
 # Some SDKs wrap project() and leave PROJECT_IS_TOP_LEVEL set in subprojects.
 set(EVENINGOS_STANDALONE OFF)
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
@@ -30,6 +30,7 @@ endfunction()
 add_subdirectory(modules/terminal EXCLUDE_FROM_ALL)
 option(EVENINGOS_VI "Build the vi editor on shell targets with VFS" ON)
 option(EVENINGOS_VFS "Build virtual filesystem support" ${EVENINGOS_STANDALONE})
+option(EVENINGOS_CONFIG "Read persistent settings on flash targets" ON)
 option(EVENINGOS_SHELL "Build shell and command adapters" ON)
 if(EVENINGOS_SHELL)
   if(EVENINGOS_COMPACT_CONSOLE AND NOT DEFINED EVENINGOS_COMMAND_CAPACITY)
@@ -50,7 +51,6 @@ add_library(eveningos_storage INTERFACE)
 target_include_directories(eveningos_storage INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(eveningos_storage INTERFACE cxx_std_17)
 
-option(EVENINGOS_CONFIG "Read persistent boot settings on flash targets" ON)
 if(EVENINGOS_VFS)
   add_subdirectory(modules/vfs)
   if(EVENINGOS_CONFIG)
@@ -268,3 +268,5 @@ if(TARGET eveningos_shell AND TARGET eveningos_ramfs AND TARGET eveningos_little
     set_tests_properties(common_sim PROPERTIES TIMEOUT 30)
   endif()
 endif()
+
+include(tests/layers.cmake)

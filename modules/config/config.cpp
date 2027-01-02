@@ -1,7 +1,6 @@
 #include <eveningos/config.hpp>
-#include <algorithm>
 
-namespace evening::config {
+namespace evening::config::detail {
 namespace {
 using vfs::View;
 View trim(View s) {
@@ -10,7 +9,7 @@ View trim(View s) {
     return s;
 }
 
-bool parse(View input, Settings& next) {
+bool parse(View input, void* data, Accept accept) {
     while (!input.empty()) {
         const auto end = input.find('\n');
         auto line = input.substr(0, end);
@@ -24,30 +23,14 @@ bool parse(View input, Settings& next) {
         if (eq == View::npos) return false;
         const auto key = trim(line.substr(0, eq));
         const auto value = trim(line.substr(eq + 1));
-        if (value.empty()) return false;
-        if (key == "prompt") {
-            if (*next.prompt || value.size() > sizeof next.prompt - 2 ||
-                value.find('\t') != View::npos) return false;
-            std::copy(value.begin(), value.end(), next.prompt);
-            next.prompt[value.size()] = ' ';
-        } else if (key == "vi.rows") {
-            if (next.vi_rows || value.size() > 2) return false;
-            unsigned rows = 0;
-            for (char c : value) {
-                if (c < '0' || c > '9') return false;
-                rows = rows * 10 + (c - '0');
-            }
-            if (!rows || rows > 22) return false;
-            next.vi_rows = static_cast<std::uint8_t>(rows);
-        } else return false;
+        if (key.empty() || value.empty() || !accept(data, key, value)) return false;
     }
     return true;
 }
 }
 
-static vfs::Error read_settings(vfs::Vfs& fs, Settings& settings, vfs::View path) {
+vfs::Error read(vfs::Vfs& fs, vfs::View path, void* data, Accept accept) {
     using vfs::Error;
-    settings = {};
     auto file = fs.open(path);
     if (!file) return file.open_error();
     // Bound both stack use and boot-time I/O, even for a very large file.
@@ -61,20 +44,6 @@ static vfs::Error read_settings(vfs::Vfs& fs, Settings& settings, vfs::View path
     }
     const auto rc = file.close();
     if (rc != Error::ok) return rc;
-    Settings next{};
-    if (!parse({bytes, size}, next)) return Error::invalid;
-    settings = next;
-    return Error::ok;
-}
-
-vfs::Error load(vfs::Vfs& fs, Settings& settings, vfs::View path) {
-    const auto rc = read_settings(fs, settings, path);
-    return rc == vfs::Error::missing ? vfs::Error::ok : rc;
-}
-
-vfs::Error load(vfs::Vfs& fs, Settings& settings) {
-    const auto rc = read_settings(fs, settings, "/etc/eveningos.conf");
-    if (rc != vfs::Error::missing) return rc;
-    return load(fs, settings, "/flash/eveningos.conf");
+    return parse({bytes, size}, data, accept) ? Error::ok : Error::invalid;
 }
 }
