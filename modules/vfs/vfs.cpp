@@ -2,6 +2,17 @@
 #include <algorithm>
 
 namespace evening::vfs {
+bool Output::entry(View name, bool directory) const {
+    if (visit) return visit(context, name, directory);
+    (*this)(name);
+    (*this)(directory ? "/\n" : "\n");
+    return true;
+}
+
+Error CopySource::read(Output out) const {
+    return volume.access(Op::read, path, {}, out);
+}
+
 View message(Error error) {
     switch (error) {
         case Error::ok: return "ok";
@@ -74,6 +85,23 @@ Error Vfs::mount(View name, Volume& volume) {
     }
     return Error::full;
 }
+
+Error Vfs::list(View path, Output out) { return access(Op::list, path, {}, out); }
+
+Error Vfs::read(View path, Output out) { return access(Op::read, path, {}, out); }
+
+Error Vfs::write(View path, View bytes) { return access(Op::write, path, bytes, {}); }
+
+Error Vfs::touch(View path) { return access(Op::touch, path, {}, {}); }
+
+Error Vfs::visit(View path, Entries entries) {
+    if (!entries.visit) return Error::invalid;
+    return access(Op::list, path, {}, {nullptr, entries.context, entries.visit});
+}
+
+Error Vfs::mkdir(View path) { return access(Op::mkdir, path, {}, {}); }
+
+Error Vfs::remove(View path) { return access(Op::remove, path, {}, {}); }
 
 Error Vfs::cd(View path) { return access(Op::directory, path, {}, {}); }
 

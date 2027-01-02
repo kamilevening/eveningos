@@ -19,7 +19,7 @@ struct Editor {
     std::size_t used = 0;
     std::string_view message{};
 
-    Editor(Context& c, std::string_view name) : ctx(c), path(name), text(c.workspace) {}
+    Editor(Context& c, std::string_view name);
     void draw();
     bool input(Key);
     bool execute();

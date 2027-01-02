@@ -3,6 +3,8 @@
 
 namespace evening::vi {
 
+Editor::Editor(Context& c, std::string_view name) : ctx(c), path(name), text(c.workspace) {}
+
 void Editor::clamp() {
     if (mode != Mode::insert && pos == text.end(pos) && pos > text.start(pos)) --pos;
 }

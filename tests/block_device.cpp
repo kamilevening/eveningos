@@ -1,5 +1,9 @@
-// This test links only the generic storage target, even in a VFS-free build.
-#include "../hal/linux/storage.hpp"
+// The Linux block device works independently of the VFS.
+#include <linux/storage.hpp>
+#include <unistd.h>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <cstdio>
 #include <cstdlib>
 

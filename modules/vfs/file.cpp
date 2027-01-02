@@ -1,6 +1,7 @@
 #include <eveningos/vfs/vfs.hpp>
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace evening::vfs {
 bool Vfs::locked(View path, bool path_read) const {
@@ -47,6 +48,20 @@ File Vfs::open(View name, Mode mode) {
         return File(file.stream);
     }
     return File(Error::handles);
+}
+
+File::~File() { close(); }
+
+File::File(File&& other) noexcept
+    : slot(std::exchange(other.slot, nullptr)),
+      status(std::exchange(other.status, Error::closed)) {}
+File& File::operator=(File&& other) noexcept {
+    if (this != &other) {
+        close();
+        slot = std::exchange(other.slot, nullptr);
+        status = std::exchange(other.status, Error::closed);
+    }
+    return *this;
 }
 
 Error File::seek(std::size_t offset) {

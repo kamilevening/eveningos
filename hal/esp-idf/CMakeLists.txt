@@ -1,5 +1,5 @@
 # The IDF project directory is the platform. This component is shared by boards.
-idf_component_register(SRCS "${PROJECT_DIR}/main.cpp"
+idf_component_register(SRCS "${PROJECT_DIR}/main.cpp" "${PROJECT_DIR}/platform.cpp" terminal.cpp storage.cpp
                        PRIV_INCLUDE_DIRS ".."
                        PRIV_REQUIRES freertos esp_driver_uart esp_system esp_partition)
 

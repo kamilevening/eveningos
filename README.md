@@ -178,7 +178,7 @@ require a C compiler and build with `LFS_NO_MALLOC`.
 1. Implement [BlockDevice](include/eveningos/storage/block_device.hpp) for
    your storage. Report geometry in bytes and implement synchronous read,
    program, erase and sync. Return `Result::bad_block` for an unusable block
-   and `Result::io` for other failures. See the [Linux image](hal/linux/storage.hpp)
+   and `Result::io` for other failures. See the [Linux image](hal/linux/storage.cpp)
    and [simulator device](tests/memory_flash.hpp). LittleFS maps the callbacks internally
    and uses a block cycle count of 100.
 2. Provide at least two blocks of at least 256 bytes. Each block must contain

@@ -58,6 +58,16 @@ Key KeyReader::escape_sequence() {
     return {Key::unknown};
 }
 
+void ansi::clear(Console& out) { out.write("\033[2J\033[H"); }
+
+void ansi::erase_line(Console& out) { out.write("\033[2K"); }
+
+void ansi::erase_to_end(Console& out) { out.write("\033[K"); }
+
+void ansi::cursor(Console& out, bool visible) {
+    out.write(visible ? "\033[?25h" : "\033[?25l");
+}
+
 void ansi::move(Console& out, std::uint16_t row, std::uint16_t column) {
     char buffer[14]; // ESC [ 65535 ; 65535 H
     auto* end = buffer + sizeof buffer;

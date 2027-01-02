@@ -1,6 +1,5 @@
 #pragma once
 #include <eveningos/vfs/volume.hpp>
-#include <utility>
 
 namespace evening::vfs {
 // The VFS owns each slot. A File transfers only the right to use it.
@@ -12,20 +11,11 @@ class File {
     explicit File(Stream& stream) : slot(&stream), status(Error::ok) {}
 public:
     File() = default;
-    ~File() { close(); }
+    ~File();
     File(const File&) = delete;
     File& operator=(const File&) = delete;
-    File(File&& other) noexcept
-        : slot(std::exchange(other.slot, nullptr)),
-          status(std::exchange(other.status, Error::closed)) {}
-    File& operator=(File&& other) noexcept {
-        if (this != &other) {
-            close();
-            slot = std::exchange(other.slot, nullptr);
-            status = std::exchange(other.status, Error::closed);
-        }
-        return *this;
-    }
+    File(File&& other) noexcept;
+    File& operator=(File&& other) noexcept;
     explicit operator bool() const { return slot != nullptr; }
     Error open_error() const { return status; }
     std::size_t tell() const { return slot ? slot->pos : 0; }

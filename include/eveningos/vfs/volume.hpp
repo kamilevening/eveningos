@@ -20,12 +20,7 @@ struct Output {
     void (*emit)(void*, View) = nullptr;
     void* context = nullptr;
     bool (*visit)(void*, View, bool) = nullptr;
-    bool entry(View name, bool directory) const {
-        if (visit) return visit(context, name, directory);
-        (*this)(name);
-        (*this)(directory ? "/\n" : "\n");
-        return true;
-    }
+    bool entry(View name, bool directory) const;
     void operator()(View bytes) const { if (emit) emit(context, bytes); }
 };
 
@@ -80,7 +75,4 @@ public:
 protected:
     ~Volume() { assert(!claimed && "A mounted volume must outlive its Vfs"); }
 };
-inline Error CopySource::read(Output out) const {
-    return volume.access(Op::read, path, {}, out);
-}
 }

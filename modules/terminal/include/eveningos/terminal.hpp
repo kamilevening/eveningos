@@ -43,12 +43,10 @@ private:
 };
 
 namespace ansi {
-inline void clear(Console& out) { out.write("\033[2J\033[H"); }
-inline void erase_line(Console& out) { out.write("\033[2K"); }
-inline void erase_to_end(Console& out) { out.write("\033[K"); }
-inline void cursor(Console& out, bool visible) {
-    out.write(visible ? "\033[?25h" : "\033[?25l");
-}
+void clear(Console& out);
+void erase_line(Console& out);
+void erase_to_end(Console& out);
+void cursor(Console& out, bool visible);
 // Coordinates are one-based, as in ANSI CUP.
 void move(Console& out, std::uint16_t row, std::uint16_t column);
 }

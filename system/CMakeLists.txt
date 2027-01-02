@@ -1,6 +1,6 @@
 # Compile each session with exactly the features its consumers see.
 function(eveningos_session_target target)
-  eveningos_library(${target} "${PROJECT_SOURCE_DIR}/include" console.cpp)
+  eveningos_library(${target} "${PROJECT_SOURCE_DIR}/include" console.cpp storage.cpp)
   target_link_libraries(${target} PUBLIC eveningos_core eveningos_system_commands)
 endfunction()
 

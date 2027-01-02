@@ -1,7 +1,7 @@
 if(NOT EVENINGOS_VI_BUFFER MATCHES "^[1-9][0-9]*$" OR EVENINGOS_VI_BUFFER GREATER 65535)
   message(FATAL_ERROR "VI_BUFFER must be between 1 and 65535")
 endif()
-eveningos_library(eveningos_vi include editor.cpp renderer.cpp)
+eveningos_library(eveningos_vi include buffer.cpp editor.cpp renderer.cpp)
 target_compile_definitions(eveningos_vi PUBLIC EVENINGOS_VI_BUFFER=${EVENINGOS_VI_BUFFER})
 target_link_libraries(eveningos_vi PUBLIC eveningos_terminal eveningos_vfs)
 eveningos_library(eveningos_vi_commands include commands.cpp)

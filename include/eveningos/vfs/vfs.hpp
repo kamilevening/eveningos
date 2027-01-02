@@ -24,20 +24,17 @@ public:
     [[nodiscard]] Error mount(View name, Volume& volume);
     View cwd() const { return {current.data(), length}; }
     [[nodiscard]] Error cd(View path);
-    [[nodiscard]] Error list(View path, Output out) { return access(Op::list, path, {}, out); }
-    [[nodiscard]] Error read(View path, Output out) { return access(Op::read, path, {}, out); }
+    [[nodiscard]] Error list(View path, Output out);
+    [[nodiscard]] Error read(View path, Output out);
     [[nodiscard]] Error replace(View path, View bytes);
-    [[nodiscard]] Error write(View path, View bytes) { return access(Op::write, path, bytes, {}); }
-    [[nodiscard]] Error touch(View path) { return access(Op::touch, path, {}, {}); }
-    [[nodiscard]] Error visit(View path, Entries entries) {
-        if (!entries.visit) return Error::invalid;
-        return access(Op::list, path, {}, {nullptr, entries.context, entries.visit});
-    }
+    [[nodiscard]] Error write(View path, View bytes);
+    [[nodiscard]] Error touch(View path);
+    [[nodiscard]] Error visit(View path, Entries entries);
     [[nodiscard]] Error copy(View source, View destination);
     [[nodiscard]] Error remove_tree(View path);
     [[nodiscard]] Error move(View source, View destination);
-    [[nodiscard]] Error mkdir(View path) { return access(Op::mkdir, path, {}, {}); }
-    [[nodiscard]] Error remove(View path) { return access(Op::remove, path, {}, {}); }
+    [[nodiscard]] Error mkdir(View path);
+    [[nodiscard]] Error remove(View path);
 private:
     friend class Layout;
     Error rollback(Error reason);

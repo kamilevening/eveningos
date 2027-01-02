@@ -2,6 +2,11 @@
 #include <eveningos/branding.hpp>
 
 namespace evening {
+Session SystemConsole::run(Terminal& port, SystemStorage& storage, InputMode mode,
+                          bool prompt) {
+    return session(port, storage, mode, prompt, nullptr, 0);
+}
+
 Session SystemConsole::session(Terminal& port, [[maybe_unused]] SystemStorage& storage,
                                InputMode mode, bool show_prompt,
                                const Command* local, std::size_t count) {

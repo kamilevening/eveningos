@@ -29,9 +29,7 @@ class SystemConsole {
     Session session(Terminal&, SystemStorage&, InputMode, bool, const Command*, std::size_t);
 public:
     [[nodiscard]] Session run(Terminal& port, SystemStorage& storage, InputMode mode,
-                              bool prompt = true) {
-        return session(port, storage, mode, prompt, nullptr, 0);
-    }
+                              bool prompt = true);
 
     template<std::size_t N>
     [[nodiscard]] Session run(Terminal& port, SystemStorage& storage, InputMode mode,
