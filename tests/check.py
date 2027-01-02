@@ -1,11 +1,40 @@
 import os
 import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 
 def run(commands, name='eveningos'):
     return subprocess.run(['./' + name], input=commands, capture_output=True,
                           text=True, check=True, timeout=4).stdout
+
+
+class Summary(unittest.TestCase):
+    def simulate(self, log, code):
+        script = Path(__file__).with_name("summary.py")
+        result = subprocess.run([sys.executable, script, sys.executable, "-c",
+                                 f"print({log!r}); raise SystemExit({code})"],
+                                capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, code)
+        self.assertTrue(result.stdout.startswith(log + "\n"))
+        return result.stdout.split("EveningOS test summary")[-1]
+
+    def test_profiles(self):
+        out = self.simulate("=== Linux (LUA=ON) ===\n0 tests failed out of 17\n"
+                            "=== ESP32-C3 common (LUA=ON) ===\nPASS 9 common checks\n"
+                            "=== Linux (LUA=OFF) ===\n0 tests failed out of 16\n"
+                            "=== Branding ===", 0)
+        self.assertRegex(out, r"Linux +17/17 +16/16")
+        self.assertRegex(out, r"ESP32-C3 common +9/9 +not run")
+        self.assertRegex(out, r"Branding +PASS")
+
+    def test_failure(self):
+        out = self.simulate("=== Linux (LUA=ON) ===\n0 tests failed out of 5\n"
+                            "=== FreeRTOS simulator (LUA=ON) ===\nbuild error", 2)
+        self.assertRegex(out, r"Linux +5/5 +not run")
+        self.assertRegex(out, r"FreeRTOS simulator +FAIL +not run")
+        self.assertRegex(out, r"Branding +not run")
 
 
 class Host(unittest.TestCase):
