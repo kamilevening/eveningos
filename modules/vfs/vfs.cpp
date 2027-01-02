@@ -66,10 +66,15 @@ Error Vfs::rollback(Error reason) {
 
 Error Vfs::mount(View name, Volume& volume) {
     if (layout) {
-        if (name == "data" || name == "flash") return Error::exists;
+        if (name == "data") return Error::exists;
         for (auto root : Layout::roots) if (name == root) return Error::exists;
     }
     if (!valid(name)) return Error::invalid;
+    return attach(name, volume);
+}
+
+// Layout may claim an unnamed backing volume without exposing its root.
+Error Vfs::attach(View name, Volume& volume) {
     if (name.size() >= mounts.front().name.size()) return Error::too_long;
     for (auto& m : mounts) {
         if (!m.volume) {
@@ -229,14 +234,6 @@ Error Vfs::destination(const Path& from, Path& to) {
         to.buffer[to.size++] = '/';
         std::copy(base.begin(), base.end(), to.buffer.begin() + to.size);
         to.size += base.size();
-        // Appending a basename to a legacy mount may select a projected root.
-        if (layout) {
-            Path expanded;
-            error = resolve(to.full(), expanded);
-            if (error != Error::ok) return error;
-            if (expanded.root()) return Error::exists;
-            to = expanded;
-        }
     } else if (error == Error::not_dir) {
         return Error::exists;
     } else if (error != Error::missing || to.directory_only) {

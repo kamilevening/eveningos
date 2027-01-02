@@ -4,5 +4,5 @@
 
 namespace evening::vi {
 inline constexpr std::size_t command_count = 1;
-[[nodiscard]] Registration install(Shell&, Context&);
+[[nodiscard]] Registration install(Shell&, Context&, void (*warn)(const char*) = nullptr);
 }

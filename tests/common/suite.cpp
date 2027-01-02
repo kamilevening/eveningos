@@ -1,6 +1,6 @@
 #include "suite.hpp"
 #include "../services.hpp"
-#include "flash.hpp"
+#include "persistence.hpp"
 #include <cstdio>
 
 int check_runtime();

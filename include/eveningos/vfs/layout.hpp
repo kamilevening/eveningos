@@ -11,7 +11,6 @@ class Layout {
     Volume* storage = nullptr;
     Volume* temporary = nullptr;
     unsigned char exposed = 0, pending = 0;
-    bool persistent = false;
     bool route(Vfs::Path&) const;
     void list(const Vfs&, Output) const;
     Error prepare(const Vfs::Path&);

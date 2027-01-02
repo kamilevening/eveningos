@@ -25,21 +25,20 @@ Error Layout::install(Vfs& fs, Volume* ram, Volume* disk, Volume* proc) {
     // Keep physical volumes exclusively owned. Multiple logical roots share
     // one backend, one handle budget and one lock namespace.
     struct Binding { View name; Volume* volume; };
-    for (auto binding : {Binding{"tmp", ram}, Binding{"flash", disk},
+    for (auto binding : {Binding{"tmp", ram}, Binding{"", disk},
                          Binding{"dev", &devices}, Binding{"proc", proc}}) {
         if (!binding.volume) continue;
-        const auto rc = fs.mount(binding.name, *binding.volume);
+        const auto rc = fs.attach(binding.name, *binding.volume);
         if (rc != Error::ok) return fs.rollback(rc);
     }
     storage = disk ? disk : ram;
     temporary = ram;
-    persistent = disk != nullptr;
     exposed = pending = 0;
     for (unsigned i = 0; i < root_count; ++i) {
         auto* volume = roots[i] == "tmp" ? temporary : storage;
         if (!volume) continue;
         const auto rc = volume->access(Op::directory, roots[i], {}, {});
-        // A legacy file named e.g. "etc" must remain recoverable via /flash.
+        // Never overwrite a pre-existing file that blocks a logical root.
         if (rc == Error::not_dir) continue;
         if (rc == Error::missing) pending |= 1u << i;
         else if (rc != Error::ok) return fs.rollback(rc);
@@ -59,18 +58,9 @@ bool Layout::route(Vfs::Path& path) const {
         std::copy_n("tmp", 3, b.begin() + 1);
         key = path.full().substr(1);
     }
-    const bool legacy = persistent && key.substr(0, 6) == "flash/";
-    if (legacy) key.remove_prefix(6);
     const auto name = key.substr(0, key.find('/'));
     for (unsigned i = 0; i < root_count; ++i) {
         if (!(exposed & (1u << i)) || name != roots[i]) continue;
-        // /flash/tmp is legacy persistent data, never an alias for volatile RAM.
-        if (legacy && name == "tmp") return false;
-        if (legacy) {
-            auto& b = path.buffer;
-            std::move(b.begin() + 6, b.begin() + path.size, b.begin());
-            path.size -= 6;
-        }
         path.volume = roots[i] == "tmp" ? temporary : storage;
         path.prefix = 1;
         path.pending = pending & (1u << i);
@@ -85,7 +75,7 @@ void Layout::list(const Vfs& fs, Output out) const {
     for (const auto& m : fs.mounts) {
         if (!m.volume) break;
         const View name = m.name.data();
-        if (name != "flash" && name != "tmp" && !out.entry(name, true)) return;
+        if (!name.empty() && name != "tmp" && !out.entry(name, true)) return;
     }
 }
 

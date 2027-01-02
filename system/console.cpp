@@ -2,7 +2,8 @@
 #include <eveningos/branding.hpp>
 
 #ifdef EVENINGOS_WITH_CONFIG
-#include "config.hpp"
+#include <eveningos/config.hpp>
+#include <eveningos/shell/config.hpp>
 #endif
 
 namespace evening {
@@ -25,9 +26,9 @@ Session SystemConsole::session(Terminal& port, [[maybe_unused]] SystemStorage& s
     if (!storage.fs) return Session::setup_error;
 #endif
 #ifdef EVENINGOS_WITH_CONFIG
-    ConsoleSettings settings;
-    settings.load(*storage.fs, warn);
-    if (*settings.shell.prompt) prompt = settings.shell.prompt;
+    ShellSettings settings;
+    config::load_scoped(*storage.fs, settings, warn);
+    if (*settings.prompt) prompt = settings.prompt;
 #endif
     Shell shell(port);
     if (!register_system(shell)) return Session::setup_error;
@@ -42,10 +43,7 @@ Session SystemConsole::session(Terminal& port, [[maybe_unused]] SystemStorage& s
     KeyReader keys(port);
 #ifdef EVENINGOS_WITH_VI
     vi::Context editor{port, mode == InputMode::raw ? &keys : nullptr, *storage.fs, workspace};
-#ifdef EVENINGOS_WITH_CONFIG
-    editor.rows = settings.editor.rows;
-#endif
-    if (vi::install(shell, editor) != Registration::ok) return Session::setup_error;
+    if (vi::install(shell, editor, warn) != Registration::ok) return Session::setup_error;
 #endif
     port.write(brand::banner);
     return run_session(shell, port, mode, show_prompt ? prompt : "", history, keys);

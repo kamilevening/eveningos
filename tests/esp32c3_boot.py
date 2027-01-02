@@ -63,19 +63,19 @@ def check(proc, vfs, flash, restart):
     if BANNER not in expect():
         raise SystemExit("Missing boot banner")
     editor = vfs and os.getenv("VI", "ON").upper() in ("ON", "1", "YES", "TRUE")
-    target = b"/flash/vi.txt" if flash else b"/data/vi.txt"
+    target = b"/var/vi.txt" if flash else b"/data/vi.txt"
     if restart:
         command(b"cat /bin/status\r", b"\nonline\n")
-        command(b"cat /flash/copied\r", b"\nhello world\n")
+        command(b"cat /var/copied\r", b"\nhello world\n")
         if editor:
             command(b"cat " + target + b"\r", b"\na\n")
             for i in range(10):
-                command(f"cat /flash/.eos-save-{i}\r".encode(), b"\nkept\n")
-        command(b"cat /flash/log/after\r", b"\nsurvived reboot\n")
-        command(b"cat /flash/log/before\r", b"vfs: not found")
+                command(f"cat /var/.eos-save-{i}\r".encode(), b"\nkept\n")
+        command(b"cat /var/log/after\r", b"\nsurvived reboot\n")
+        command(b"cat /var/log/before\r", b"vfs: not found")
         command(b"cat /data/temporary\r", b"vfs: not found")
-        command(b"rm /flash/log/after\r")
-        command(b"rm /flash/log\r")
+        command(b"rm /var/log/after\r")
+        command(b"rm /var/log\r")
         if config:
             command(b"rm /etc/shell.config\r")
             command(b"write /etc/vi.config rows=3\r")
@@ -175,20 +175,20 @@ def check(proc, vfs, flash, restart):
             raise SystemExit("VFS leaked into shell-only build")
         command(b"pwd\r", b"Unknown command")
     if flash:
-        command(b"mkdir /flash/tree\r")
-        command(b"cp /data/docs/b /flash/tree\r")
-        command(b"cp /flash/tree/b /flash/copied\r")
-        command(b"rm --recursive /flash/tree\r")
-        command(b"mkdir /flash/log\r")
-        command(b"write /flash/log/before initial\r")
-        command(b"write /flash/log/before survived reboot\r")
-        command(b"mv /flash/log/before /data/other\r", b"vfs: cross-volume move")
-        command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
+        command(b"mkdir /var/tree\r")
+        command(b"cp /data/docs/b /var/tree\r")
+        command(b"cp /var/tree/b /var/copied\r")
+        command(b"rm --recursive /var/tree\r")
+        command(b"mkdir /var/log\r")
+        command(b"write /var/log/before initial\r")
+        command(b"write /var/log/before survived reboot\r")
+        command(b"mv /var/log/before /data/other\r", b"vfs: cross-volume move")
+        command(b"cat /var/log/before\r", b"\nsurvived reboot\n")
     if (b"vi - " in help_text) != editor:
         raise SystemExit("Incorrect vi registration")
     if editor and flash:
         for i in range(10):
-            command(f"write /flash/.eos-save-{i} kept\r".encode())
+            command(f"write /var/.eos-save-{i} kept\r".encode())
     if editor:
         send(b"vi " + target + b"\r\n")
         expect(b"New file")
@@ -224,10 +224,10 @@ def check(proc, vfs, flash, restart):
         command(b"cat /data/docs/b\r", b"vfs: not found")
         command(b"cat /var/status\r", b"\nonline\n" if flash else b"vfs: not found")
     if flash:
-        command(b"cat /flash/log/before\r", b"\nsurvived reboot\n")
-        command(b"cat /flash/copied\r", b"\nhello world\n")
-        command(b"cat /flash/tree/b\r", b"vfs: not found")
-        command(b"mv /flash/log/before /flash/log/after\r")
+        command(b"cat /var/log/before\r", b"\nsurvived reboot\n")
+        command(b"cat /var/copied\r", b"\nhello world\n")
+        command(b"cat /var/tree/b\r", b"vfs: not found")
+        command(b"mv /var/log/before /var/log/after\r")
         command(b"write /data/temporary volatile\r")
     send(b"exit\r")
     transition(b"EveningOS: stopped")
@@ -283,7 +283,7 @@ if __name__ == "__main__":
             damaged = template[:-1] + b"\x00"
             state.write_bytes(damaged)
             result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
-            if (not result.returncode or b"cannot mount /flash" not in result.stdout
+            if (not result.returncode or b"cannot mount LittleFS" not in result.stdout
                     or state.read_bytes() != damaged):
                 raise SystemExit("Nonblank partition was not protected")
             print("LittleFS reboot, cold restart and corruption protection passed")

@@ -25,37 +25,37 @@ TEST_ENTRY(layout)() {
         CHECK(layout.install(fs, &ram, &ram) == Error::exists);
         CHECK(layout.install(fs, &ram, &disk) == Error::ok);
         CHECK(listing(fs, "/") == "bin/\netc/\nvar/\ntmp/\ndev/\n");
-        CHECK(listing(fs, "/flash").empty());
-        for (auto root : {"/etc", "/bin", "/var", "/tmp", "/flash/etc", "/data"}) {
+        CHECK(fs.mount("", disk) == Error::invalid);
+        for (auto root : {"/etc", "/bin", "/var", "/tmp", "/data"}) {
             CHECK(fs.cd(root) == Error::ok && listing(fs, ".").empty());
             CHECK(fs.remove_tree(root) == Error::read_only);
             CHECK(fs.move(root, "/tmp/target") == Error::read_only);
             CHECK(fs.replace(root, "x") == Error::read_only);
         }
-        CHECK(fs.cd("/") == Error::ok && listing(fs, "/flash").empty());
+        CHECK(fs.cd("/") == Error::ok);
         CHECK(fs.touch("/etc/missing/x") == Error::missing);
         CHECK(fs.write("/tmp/etc", "name") == Error::ok);
-        CHECK(fs.copy("/data/etc", "/flash") == Error::exists);
+        CHECK(fs.copy("/data/etc", "/tmp") == Error::exists);
         CHECK(fs.replace("/etc/config", "ok") == Error::ok);
-        CHECK(fs.copy("/flash/etc/config", "/bin") == Error::ok);
+        CHECK(fs.copy("/etc/config", "/bin") == Error::ok);
         CHECK(fs.move("/bin/config", "/var") == Error::ok);
         CHECK(fs.move("/var/config", "/tmp") == Error::cross_volume);
-        CHECK(listing(fs, "/flash/var") == "config\n");
-        CHECK(fs.mkdir("/var/a") == Error::ok && fs.cd("/flash/var/a") == Error::ok);
+        CHECK(listing(fs, "/var") == "config\n");
+        CHECK(fs.mkdir("/var/a") == Error::ok && fs.cd("/var/a") == Error::ok);
         CHECK(fs.cwd() == "/var/a" && fs.remove_tree("/var/a") == Error::busy);
         CHECK(fs.cd("/") == Error::ok);
         {
-            auto f = fs.open("/flash/var/a/tmp", Mode::truncate);
+            auto f = fs.open("/var/a/tmp", Mode::truncate);
             CHECK(f && f.write("ok").count == 2);
             CHECK(fs.read("/var/a/tmp", {}) == Error::busy);
             CHECK(fs.remove_tree("/var/a") == Error::busy);
         }
-        CHECK(fs.remove_tree("/flash/var/a") == Error::ok);
+        CHECK(fs.remove_tree("/var/a") == Error::ok);
         {
             auto f = fs.open("/data/etc");
             CHECK(f && fs.remove("/tmp/etc") == Error::busy);
         }
-        CHECK(fs.write("/flash/tmp", "legacy") == Error::ok);
+        CHECK(fs.write("/var/tmp", "persistent") == Error::ok);
         CHECK(listing(fs, "/tmp") == "etc\n");
         CHECK(listing(fs, "/dev") == "null\n");
         CHECK(fs.write("/dev/null", "ignored") == Error::ok);
@@ -74,7 +74,8 @@ TEST_ENTRY(layout)() {
         CHECK(layout.install(fs, nullptr, &disk) == Error::ok);
         CHECK(listing(fs, "/") == "bin/\netc/\nvar/\ndev/\n");
         CHECK(fs.cd("/tmp") == Error::missing && fs.cd("/data") == Error::missing);
-        CHECK(listing(fs, "/var") == "config\n");
+        CHECK(fs.open("/var/config").size() == 2);
+        CHECK(fs.open("/var/tmp").size() == 10);
     }
     {
         Vfs fs;
@@ -89,16 +90,27 @@ TEST_ENTRY(layout)() {
         RamVolume<1, 8> old;
         {
             Vfs previous;
-            CHECK(previous.mount("flash", old) == Error::ok);
-            CHECK(previous.write("/flash/etc", "keep") == Error::ok);
+            CHECK(previous.mount("raw", old) == Error::ok);
+            CHECK(previous.write("/raw/etc", "keep") == Error::ok);
+        }
+        {
+            Vfs fs;
+            CHECK(layout.install(fs, nullptr, &old) == Error::ok);
+            CHECK(fs.cd("/etc") == Error::missing && fs.cd("/raw") == Error::missing);
+            CHECK(fs.touch("/var/file") == Error::full);
+            Vfs other;
+            CHECK(other.mount("raw", old) == Error::busy);
+        }
+        {
+            Vfs inspect;
+            CHECK(inspect.mount("raw", old) == Error::ok);
+            CHECK(inspect.open("/raw/etc").size() == 4);
+            CHECK(inspect.remove("/raw/etc") == Error::ok);
         }
         Vfs fs;
         CHECK(layout.install(fs, nullptr, &old) == Error::ok);
-        CHECK(fs.cd("/etc") == Error::missing && fs.open("/flash/etc").size() == 4);
-        CHECK(fs.touch("/var/file") == Error::full);
-        CHECK(fs.remove("/flash/etc") == Error::ok);
         auto f = fs.open("/bin/test", Mode::append);
-        CHECK(f.open_error() == Error::full && listing(fs, "/flash") == "bin/\n");
+        CHECK(f.open_error() == Error::full && listing(fs, "/bin").empty());
     }
     return 0;
 }

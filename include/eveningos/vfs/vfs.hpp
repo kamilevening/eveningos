@@ -37,6 +37,7 @@ public:
     [[nodiscard]] Error remove(View path);
 private:
     friend class Layout;
+    Error attach(View name, Volume&);
     Error rollback(Error reason);
     Layout* layout = nullptr;
     struct Path {

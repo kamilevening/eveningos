@@ -16,6 +16,8 @@ class SystemConsole {
     using Warning = void (*)(const char*);
 #ifdef EVENINGOS_WITH_CONFIG
     Warning warn;
+#else
+    static constexpr Warning warn = nullptr;
 #endif
     HistoryBuffer history;
 #ifdef EVENINGOS_WITH_VI

@@ -1,4 +1,8 @@
 #include <eveningos/vi/commands.hpp>
+#ifdef EVENINGOS_WITH_CONFIG
+#include <eveningos/config.hpp>
+#include <eveningos/vi/config.hpp>
+#endif
 
 namespace evening::vi {
 namespace {
@@ -21,7 +25,12 @@ struct Vi {
 };
 }
 
-Registration install(Shell& shell, Context& ctx) {
+Registration install(Shell& shell, Context& ctx, [[maybe_unused]] void (*warn)(const char*)) {
+#ifdef EVENINGOS_WITH_CONFIG
+    Settings settings;
+    config::load_scoped(ctx.fs, settings, warn);
+    ctx.rows = settings.rows;
+#endif
     const Command commands[] = {Command::bind<Vi>(ctx)};
     static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vi command count");
     return shell.add_group(commands);

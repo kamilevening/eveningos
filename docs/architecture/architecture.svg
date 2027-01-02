@@ -109,7 +109,7 @@
 <rect x="1031" y="791" width="414" height="123" rx="10" fill="#FFFFFF"/>
 <rect x="1031" y="791" width="414" height="43" rx="10" fill="#E2F5EF"/>
 <rect x="1031" y="822" width="414" height="12" rx="0" fill="#E2F5EF"/>
-<text x="1047" y="820" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">LittleFS    /flash</text>
+<text x="1047" y="820" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="22" fill="#006E63">LittleFS    /var</text>
 <text x="1047" y="864" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Uses a BlockDevice to persist files.</text>
 <text x="1047" y="891" font-family="Inter,Arial,sans-serif" font-weight="400" font-size="18" fill="#132E42">Linux mounts an image with --flash.</text>
 <rect x="54" y="938" width="1392" height="2" rx="0" fill="#C6D6DF"/>

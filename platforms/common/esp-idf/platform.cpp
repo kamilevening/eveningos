@@ -16,7 +16,7 @@ bool Platform::prepare() {
     if (!terminal.start(settings.rx_bytes)) return false;
 #ifdef EVENINGOS_FLASH
     if (!mount_flash()) {
-        std::puts("EveningOS: cannot mount /flash");
+        std::puts("EveningOS: cannot mount LittleFS");
         return false;
     }
 #endif

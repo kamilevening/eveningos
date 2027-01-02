@@ -1,5 +1,5 @@
 #ifdef EVENINGOS_FLASH
-#include "../common/flash.hpp"
+#include "../common/persistence.hpp"
 #endif
 #ifdef EVENINGOS_WITH_VFS
 #include "../vfs.hpp"

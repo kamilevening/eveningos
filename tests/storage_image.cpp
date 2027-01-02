@@ -10,7 +10,7 @@ int main() {
     char dir[]="/tmp/eveningos-XXXXXX";
     if (!mkdtemp(dir)) return 1;
     char path[128];
-    std::snprintf(path,sizeof path,"%s/flash.img",dir);
+    std::snprintf(path,sizeof path,"%s/storage.img",dir);
     {
         FlashImage creator;
         LittleVolume disk;
