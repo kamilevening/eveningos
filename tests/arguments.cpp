@@ -1,5 +1,5 @@
 #include "common/entry.hpp"
-#include <eveningos/shell.hpp>
+#include <eveningos/commands/dispatcher.hpp>
 #include <string>
 
 namespace {
@@ -33,7 +33,7 @@ struct Invalid {
 
 TEST_ENTRY(arguments)() {
     Output out;
-    Shell shell(out);
+    Dispatcher shell(out);
     int calls = 0;
     if (shell.add(Command::bind<Invalid>()) != Registration::invalid ||
         shell.add(Command::bind<Probe>(calls)) != Registration::ok) return 1;

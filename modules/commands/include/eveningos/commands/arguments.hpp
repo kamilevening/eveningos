@@ -41,6 +41,7 @@ struct CommandSpec {
     Operands operands{};
     Options options{};
     std::string_view details{};
+    bool interactive_only = false;
 };
 
 // Operand views are valid only for the duration of the command callback.
@@ -51,7 +52,7 @@ public:
     std::size_t count() const { return used; }
     std::string_view operator[](std::size_t index) const;
 private:
-    friend class Shell;
+    friend class Dispatcher;
     enum class Result { ok, help, option, quote, arity };
     Result parse(const CommandSpec&, std::string_view);
     // Decoded operands share one dispatch-local buffer. NUL separators cost

@@ -1,17 +1,15 @@
-#include <eveningos/scripting/commands.hpp>
 #include <eveningos/scripting/engine.hpp>
 
 namespace evening::scripting {
 namespace {
 struct Run {
-    static constexpr CommandSpec spec{"run", "Execute a Lua script", {"FILE.eos", 1, 1}};
-    static Action execute(vfs::Vfs& fs, Console& out, const Arguments& args) {
-        report(scripting::execute(fs, args[0], out), args[0], out);
-        return Action::keep;
+    static constexpr CommandSpec spec{"run", "Run EveningOS commands", {"FILE.eos", 1, 1}};
+    static Action execute(Engine& engine, Console&, const Arguments& args) {
+        return engine.run(args[0]) ? Action::keep : Action::failed;
     }
 };
 }
-Registration install(Shell& shell, vfs::Vfs& fs) {
-    return shell.add(Command::bind<Run>(fs));
+Registration Engine::install() {
+    return dispatcher.add(Command::bind<Run>(*this));
 }
 }

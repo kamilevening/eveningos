@@ -6,6 +6,9 @@
 #ifdef EVENINGOS_WITH_SCRIPTING
 int check_scripting();
 #endif
+#ifdef EVENINGOS_WITH_LUA
+int check_lua();
+#endif
 int check_runtime();
 int check_headless();
 int check_commands();
@@ -43,6 +46,9 @@ struct Test {
 };
 constexpr Test tests[] = {
     {"runtime", check_runtime},
+#ifdef EVENINGOS_WITH_LUA
+    {"lua", check_lua},
+#endif
 #ifdef EVENINGOS_WITH_SCRIPTING
     {"scripting", check_scripting},
 #endif

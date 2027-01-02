@@ -118,7 +118,7 @@ def check(proc, vfs, flash, restart):
     command(b'echo -n "hello  world"\r', b"\nhello  world" + prompt)
     command(b"echo -- --help\r", b"\n--help\n")
     command(b"echo 'open\r", b"Unclosed quote.")
-    command(b"version\n", b"EveningOS 0.5.18-dev")
+    command(b"version\n", b"EveningOS 0.5.19-dev")
     command(b"echo ac\x1b[Db\x1b[C!\r", b"\nabc!\n")
     command(b"Xecho ok\x1b[H\x1b[3~\x1b[F!\r", b"\nok!\n")
     command(b"reboot\x1b[9~\r", b"Invalid line")
@@ -137,14 +137,29 @@ def check(proc, vfs, flash, restart):
         if b"pwd - " not in help_text:
             raise SystemExit("Missing VFS commands")
         command(b"ls\r", b"\nbin/\netc/\nvar/\ntmp/\ndev/\n" + prompt)
+        lua = os.getenv("LUA") == "ON"
+        if lua:
+            command(b"""write /bin/demo.lua 'print(6*7)'\r""")
+            command(b"lua /bin/demo.lua\r", b"\n42\n")
+            command(b"write /bin/demo.lua while true do end\r")
+            command(b"lua /bin/demo.lua\r", b"execution limit")
+            command(b"lua /bin/demo.eos\r", b"expected .lua")
+            command(b"rm /bin/demo.lua\r")
+        elif b"lua - " in help_text:
+            raise SystemExit("Lua was disabled")
         if scripting:
-            command(b"""write /bin/demo.eos 'print(6*7)'\r""")
-            command(b"run /bin/demo.eos\r", b"\n42\n")
-            command(b"write /bin/demo.eos while true do end\r")
-            command(b"run /bin/demo.eos\r", b"execution limit")
+            command(b"write /bin/demo.eos echo hello\r")
+            command(b"run /bin/demo.eos\r", b"\nhello\n")
+            command(b"run /bin/demo.lua\r", b"expected .eos")
+            command(b"write /bin/demo.eos run /bin/demo.eos\r")
+            command(b"run /bin/demo.eos\r", b"nesting limit")
             command(b"rm /bin/demo.eos\r")
             if flash:
-                command(b"""write /etc/rc.eos 'print("rc-ready")'\r""")
+                if lua:
+                    command(b"""write /bin/init.lua 'print("rc-ready")'\r""")
+                    command(b"write /etc/rc.eos lua /bin/init.lua\r")
+                else:
+                    command(b"write /etc/rc.eos echo rc-ready\r")
         elif b"run - " in help_text:
             raise SystemExit("Scripting was disabled")
         command(b"mkdir /data/docs\r")

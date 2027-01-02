@@ -24,18 +24,29 @@ class Persistence(unittest.TestCase):
                                   capture_output=True, text=True, timeout=5, check=True).stdout.splitlines()
 
         banner = session("exit\n")[0]
-        self.assertEqual(session("""write /etc/rc.eos 'print("ready")'
-write /bin/demo.eos 'print(6*7)'
+        self.assertEqual(session("""write /etc/rc.eos echo ready
+write /bin/demo.eos echo 42
 reboot
 cd /bin
 run demo.eos
 run nope.eos
 exit
 """), [banner, "ready", banner, "42", "nope.eos: not found"])
-        self.assertEqual(session("write /etc/rc.eos while true do end\nreboot\nexit\n"),
-                         ["ready", banner, "/etc/rc.eos: execution limit", banner])
+        self.assertEqual(session("write /etc/rc.eos reboot\nreboot\nexit\n"),
+                         ["ready", banner, "Interactive command only.", "/etc/rc.eos:1: command failed", banner])
         self.assertEqual(session("rm /etc/rc.eos\nreboot\nexit\n"),
-                         ["/etc/rc.eos: execution limit", banner, banner])
+                         ["Interactive command only.", "/etc/rc.eos:1: command failed", banner, banner])
+
+    @unittest.skipUnless(os.getenv("TEST_LUA"), "Lua disabled")
+    def test_lua_application(self):
+        self.invoke("--format-flash")
+        self.assertEqual(self.invoke("--flash", "write /bin/math.lua 'print(6*7)'\nlua /bin/math.lua\n"
+                                     "lua /bin/math.eos\n"), ["42", "/bin/math.eos: expected .lua"])
+        if os.getenv("TEST_SCRIPTING"):
+            lines = self.invoke("--flash", "write /etc/rc.eos lua /bin/math.lua\nreboot\n")
+            self.assertEqual(lines[0], "42")
+            self.assertEqual(self.invoke("--flash", "write /bin/math.lua bad()\nreboot\nexit\n")[1:3],
+                             ["/bin/math.lua: runtime error", "/etc/rc.eos:1: command failed"])
 
     def test_layout_is_lazy_and_persistent(self):
         self.invoke("--format-flash")

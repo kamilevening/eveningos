@@ -43,22 +43,22 @@ struct Echo {
 };
 
 struct Reboot {
-    static constexpr CommandSpec spec{"reboot", "Request logical reset"};
+    static constexpr CommandSpec spec{"reboot", "Request logical reset", {}, {}, {}, true};
     static Action execute(Console&, std::string_view) { return Action::reset; }
 };
 
 struct Exit {
-    static constexpr CommandSpec spec{"exit", "End session"};
+    static constexpr CommandSpec spec{"exit", "End session", {}, {}, {}, true};
     static Action execute(Console&, std::string_view) { return Action::quit; }
 };
 }
 
-bool register_system(Shell& shell) {
+bool register_system(Dispatcher& dispatcher) {
     const Command group[] = {
         Command::bind<Version>(), Command::bind<Uptime>(), Command::bind<Echo>(),
         Command::bind<Reboot>(), Command::bind<Exit>()
     };
     static_assert(sizeof group / sizeof group[0] == system_command_count, "Update system command count");
-    return shell.add_group(group) == Registration::ok;
+    return dispatcher.add_group(group) == Registration::ok;
 }
 }

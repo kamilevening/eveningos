@@ -17,7 +17,7 @@ struct Vi {
         "  0 / $      Start / end of line\n"
         "  x / dd     Delete character / line\n"
         "  :w / :wq   Save / save and quit\n"
-        "  :q / :q!   Quit / discard changes"};
+        "  :q / :q!   Quit / discard changes", true};
     static Action execute(Context& ctx, Console&, const Arguments& args) {
         edit(ctx, args[0]);
         return Action::keep;
@@ -25,7 +25,7 @@ struct Vi {
 };
 }
 
-Registration install(Shell& shell, Context& ctx, [[maybe_unused]] void (*warn)(const char*)) {
+Registration install(Dispatcher& dispatcher, Context& ctx, [[maybe_unused]] void (*warn)(const char*)) {
 #ifdef EVENINGOS_WITH_CONFIG
     Settings settings;
     config::load_scoped(ctx.fs, settings, warn);
@@ -33,6 +33,6 @@ Registration install(Shell& shell, Context& ctx, [[maybe_unused]] void (*warn)(c
 #endif
     const Command commands[] = {Command::bind<Vi>(ctx)};
     static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vi command count");
-    return shell.add_group(commands);
+    return dispatcher.add_group(commands);
 }
 }

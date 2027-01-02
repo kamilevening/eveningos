@@ -38,14 +38,14 @@ static bool check_service_errors() {
     Capture out;
     Failing a, b;
     Services<2> services;
-    Shell shell(out);
+    Dispatcher shell(out);
     if (!services.add("a", a, {&b}) ||
         register_services(shell, services) != Registration::ok) return false;
     shell.execute("service start a");
     if (!services.add("b", b, {&a})) return false;
     shell.execute("service start");
     Services<1> single;
-    Shell other(out);
+    Dispatcher other(out);
     if (!single.add("bad", a) || register_services(other, single) != Registration::ok) return false;
     other.execute("service start bad");
     return out.text == "Missing dependency\nDependency cycle\nStartup failed: bad\n";
@@ -55,7 +55,7 @@ static bool command_names() {
     Capture out;
     for (int value = 0; value < 256; ++value) {
         const char name[] = {'x', static_cast<char>(value)};
-        Shell shell(out);
+        Dispatcher shell(out);
         auto result = shell.add({{name, sizeof name}, "byte test", echo, nullptr, true});
         if (value < 33 || value > 126) {
             if (result != Registration::invalid) return false;
@@ -81,7 +81,7 @@ static bool service_commands() {
     Services<2> services;
     Runtime runtime(services);
     Capture out;
-    Shell shell(out);
+    Dispatcher shell(out);
     if (!services.add("client", client, {&driver}) || !services.add("driver", driver) ||
         !runtime.boot() || register_services(shell, services) != Registration::ok) return false;
 
@@ -122,7 +122,7 @@ static bool service_commands() {
 static bool vfs_registration() {
     Capture out;
     vfs::Vfs fs;
-    Shell shell(out);
+    Dispatcher shell(out);
     return shell.add({"rm", "existing", echo}) == Registration::ok &&
            vfs::install(shell, fs) == Registration::duplicate &&
            shell.add({"pwd", "rolled back", echo}) == Registration::ok;
@@ -136,7 +136,7 @@ static bool session_exit() {
     if (!services.add("worker", worker) || !runtime.boot()) return false;
     {
         Capture out;
-        Shell console(out);
+        Dispatcher console(out);
         if (!register_system(console) || console.execute("exit") != Action::quit) return false;
     }
     return runtime.process() && runtime.state() == SystemState::running &&
@@ -152,7 +152,7 @@ TEST_ENTRY(commands)() {
     if (!command_names()) return 18;
     if (!check_service_errors()) return 15;
     Capture out;
-    Shell shell(out);
+    Dispatcher shell(out);
     if (shell.add({"help", "shadow", echo}) != Registration::duplicate) return 1;
     if (shell.add({"bad name", "bad", echo}) != Registration::invalid ||
         shell.add({"bad", "bad", nullptr}) != Registration::invalid ||
@@ -168,8 +168,8 @@ TEST_ENTRY(commands)() {
     if (shell.execute("echo --help") != Action::keep ||
         out.text.find("Usage: echo [TEXT]") == out.text.npos) return 22;
 
-    char names[Shell::capacity][32]{};
-    for (std::size_t i = 2; i < Shell::capacity; ++i) {
+    char names[Dispatcher::capacity][32]{};
+    for (std::size_t i = 2; i < Dispatcher::capacity; ++i) {
         std::snprintf(names[i], sizeof names[i], "cmd%zu", i);
         if (shell.add({names[i], "test", echo}) != Registration::ok) return 6;
     }
@@ -178,7 +178,7 @@ TEST_ENTRY(commands)() {
     shell.execute("echo ok");
     if (out.text != "ok") return 8;
 
-    Shell atomic(out);
+    Dispatcher atomic(out);
     const Command group[] = {{"first", "temporary", echo}, {"bad name", "fails", echo}};
     if (atomic.add_group(group) != Registration::invalid ||
         atomic.add(group[0]) != Registration::ok) return 16;
@@ -186,7 +186,7 @@ TEST_ENTRY(commands)() {
     atomic.execute("help");
     if (out.text != "help - List registered commands\nfirst - temporary\n") return 17;
 
-    Shell second(out);
+    Dispatcher second(out);
     if (!register_system(second)) return 9;
     out.text.clear();
 #ifdef EVENINGOS_COMMON
@@ -196,8 +196,8 @@ TEST_ENTRY(commands)() {
     if (out.text != "18446744073709551615 ms\n") return 10;
     if (second.execute("exit now") != Action::keep ||
         second.execute("reboot now") != Action::keep) return 11;
-    Shell limited(out);
-    for (std::size_t i = 0; i < Shell::capacity - 4; ++i) {
+    Dispatcher limited(out);
+    for (std::size_t i = 0; i < Dispatcher::capacity - 4; ++i) {
         std::snprintf(names[i], sizeof names[i], "limited%zu", i);
         if (limited.add({names[i], "reserved", echo}) != Registration::ok) return 12;
     }

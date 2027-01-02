@@ -1,7 +1,10 @@
 #pragma once
 #include <eveningos/session.hpp>
 #ifdef EVENINGOS_WITH_SCRIPTING
-#include <eveningos/scripting/commands.hpp>
+#include <eveningos/scripting/engine.hpp>
+#endif
+#ifdef EVENINGOS_WITH_LUA
+#include <eveningos/lua/commands.hpp>
 #endif
 #include <eveningos/system/storage.hpp>
 #include <eveningos/system/commands.hpp>
@@ -32,6 +35,9 @@ class SystemConsole {
 #endif
 #ifdef EVENINGOS_WITH_SCRIPTING
         + scripting::command_count
+#endif
+#ifdef EVENINGOS_WITH_LUA
+        + lua::command_count
 #endif
 #ifdef EVENINGOS_WITH_VI
         + vi::command_count

@@ -1,0 +1,13 @@
+if(NOT DEFINED EVENINGOS_COMMAND_CAPACITY)
+  set(EVENINGOS_COMMAND_CAPACITY 24 CACHE STRING "Maximum registered commands, including help")
+endif()
+if(NOT EVENINGOS_COMMAND_CAPACITY MATCHES "^[1-9][0-9]*$")
+  message(FATAL_ERROR "EVENINGOS_COMMAND_CAPACITY must be a positive integer")
+endif()
+
+eveningos_library(eveningos_commands include dispatcher.cpp arguments.cpp)
+if(EVENINGOS_STATIC_COMMANDS)
+  target_compile_definitions(eveningos_commands PUBLIC EVENINGOS_STATIC_COMMANDS)
+endif()
+target_compile_definitions(eveningos_commands PUBLIC EVENINGOS_COMMAND_CAPACITY=${EVENINGOS_COMMAND_CAPACITY})
+target_link_libraries(eveningos_commands PUBLIC eveningos_terminal)

@@ -40,7 +40,11 @@ Session SystemConsole::session(Terminal& port, [[maybe_unused]] SystemStorage& s
         return Session::setup_error;
 #endif
 #ifdef EVENINGOS_WITH_SCRIPTING
-    if (scripting::install(shell, *storage.fs) != Registration::ok) return Session::setup_error;
+    scripting::Engine scripts(shell, *storage.fs, port);
+    if (scripts.install() != Registration::ok) return Session::setup_error;
+#endif
+#ifdef EVENINGOS_WITH_LUA
+    if (lua::install(shell, *storage.fs) != Registration::ok) return Session::setup_error;
 #endif
     // The editor and shell share the decoder, including pending CRLF bytes.
     KeyReader keys(port);

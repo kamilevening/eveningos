@@ -11,6 +11,7 @@ Action report(Console& out, Error error) {
         out.write("vfs: ");
         out.write(message(error));
         out.write("\n");
+        return Action::failed;
     }
     return Action::keep;
 }
@@ -105,7 +106,7 @@ struct Rm {
 };
 }
 
-Registration install(Shell& shell, Vfs& fs) {
+Registration install(Dispatcher& dispatcher, Vfs& fs) {
     const Command commands[] = {
         Command::bind<Pwd>(fs),
         Command::bind<Cd>(fs),
@@ -119,6 +120,6 @@ Registration install(Shell& shell, Vfs& fs) {
         Command::bind<Rm>(fs)
     };
     static_assert(sizeof commands / sizeof commands[0] == command_count, "Update vfs command count");
-    return shell.add_group(commands);
+    return dispatcher.add_group(commands);
 }
 }

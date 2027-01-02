@@ -1,9 +1,9 @@
 #pragma once
 #include <eveningos/services/registry.hpp>
-#include <eveningos/shell.hpp>
+#include <eveningos/commands/dispatcher.hpp>
 
 namespace evening {
-// Optional shell adapter. The registry must outlive the command.
+// Optional command adapter. The registry must outlive the command.
 struct ServiceCommand {
     static constexpr CommandSpec spec{
         "service", "Inspect or control services",
@@ -30,7 +30,7 @@ struct ServiceCommand {
             out.write("Usage: service ");
             out.write(spec.operands.usage);
             out.write("\n");
-            return Action::keep;
+            return Action::failed;
         }
 
         if (result == StartResult::ok) {
@@ -51,12 +51,12 @@ struct ServiceCommand {
             case StartResult::ok: return Action::keep;
         }
         out.write("\n");
-        return Action::keep;
+        return Action::failed;
     }
 };
 
 template<std::size_t Capacity>
-Registration register_services(Shell& shell, Services<Capacity>& services) {
-    return shell.add(Command::bind<ServiceCommand>(services));
+Registration register_services(Dispatcher& dispatcher, Services<Capacity>& services) {
+    return dispatcher.add(Command::bind<ServiceCommand>(services));
 }
 }

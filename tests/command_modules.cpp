@@ -1,6 +1,6 @@
 // Compile the same client against one module at a time. Discover any command
 // headers that leaked through transitive includes and exercise their linkage.
-#include <eveningos/shell.hpp>
+#include <eveningos/commands/dispatcher.hpp>
 #include <string>
 
 #if __has_include(<eveningos/system/commands.hpp>)
@@ -26,6 +26,11 @@ struct Capture final : Console {
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const std::string_view module = argv[1];
+#if __has_include(<eveningos/session.hpp>)
+    if (module != "shell") return 10;
+#else
+    if (module == "shell") return 11;
+#endif
 #if __has_include(<eveningos/services/commands.hpp>)
     Services<1> registry;
 #endif
@@ -33,7 +38,7 @@ int main(int argc, char** argv) {
     vfs::Vfs fs;
 #endif
     Capture out;
-    Shell shell(out);
+    Dispatcher shell(out);
     shell.execute("help");
     if (out.text != "help - List registered commands\n") return 2;
     out.text.clear();

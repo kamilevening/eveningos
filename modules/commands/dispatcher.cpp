@@ -1,4 +1,4 @@
-#include <eveningos/shell.hpp>
+#include <eveningos/commands/dispatcher.hpp>
 
 namespace evening {
 namespace {
@@ -52,16 +52,16 @@ std::string_view Command::description() const {
     return definition->spec.description;
 }
 
-struct Shell::Help {
+struct Dispatcher::Help {
     static constexpr CommandSpec spec{"help", "List registered commands", {"[COMMAND]", 0, 1}};
-    static Action execute(Shell& shell, Console& out, const Arguments& args) {
+    static Action execute(Dispatcher& dispatcher, Console& out, const Arguments& args) {
         if (args.count()) {
-            if (auto* cmd = shell.find(args[0])) return shell.dispatch(*cmd, {}, true);
+            if (auto* cmd = dispatcher.find(args[0])) return dispatcher.dispatch(*cmd, {}, true);
             out.write("Unknown command. Try help.\n");
-            return Action::keep;
+            return Action::failed;
         }
-        for (std::size_t i = 0; i < shell.count; ++i) {
-            const auto& cmd = shell.commands[i];
+        for (std::size_t i = 0; i < dispatcher.count; ++i) {
+            const auto& cmd = dispatcher.commands[i];
             out.write(cmd.name());
             out.write(" - ");
             out.write(cmd.description());
@@ -71,17 +71,17 @@ struct Shell::Help {
     }
 };
 
-Shell::Shell(Console& console) : port(console) {
+Dispatcher::Dispatcher(Console& console) : port(console) {
     commands[count++] = Command::bind<Help>(*this);
 }
 
-const Command* Shell::find(std::string_view name) const {
+const Command* Dispatcher::find(std::string_view name) const {
     for (std::size_t i = 0; i < count; ++i)
         if (commands[i].name() == name) return &commands[i];
     return nullptr;
 }
 
-Registration Shell::add(Command command) {
+Registration Dispatcher::add(Command command) {
     if (command.definition) {
         const auto& spec = command.definition->spec;
         if (spec.operands.minimum > spec.operands.maximum || !spec.options.valid())
@@ -102,7 +102,7 @@ Registration Shell::add(Command command) {
     return Registration::ok;
 }
 
-Action Shell::dispatch(const Command& cmd, std::string_view input, bool show_help) {
+Action Dispatcher::dispatch(const Command& cmd, std::string_view input, bool show_help) {
 #ifndef EVENINGOS_STATIC_COMMANDS
     const CommandSpec fallback{cmd.raw.name, cmd.raw.description, cmd.raw.accepts};
     const auto& spec = cmd.definition ? cmd.definition->spec : fallback;
@@ -114,7 +114,7 @@ Action Shell::dispatch(const Command& cmd, std::string_view input, bool show_hel
     switch (show_help ? Result::help : args.parse(spec, input)) {
     case Result::help:
         describe(port, spec);
-        break;
+        return Action::keep;
     case Result::quote:
         port.write("Unclosed quote.\n");
         break;
@@ -133,13 +133,22 @@ Action Shell::dispatch(const Command& cmd, std::string_view input, bool show_hel
 #endif
         return cmd.definition->invoke(port, args, cmd.context);
     }
-    return Action::keep;
+    return Action::failed;
 }
 
-Action Shell::execute(std::string_view line) {
+Action Dispatcher::execute(std::string_view line) {
+    const auto result = evaluate(line, false);
+    return result == Action::failed ? Action::keep : result;
+}
+
+Action Dispatcher::execute_script(std::string_view line) {
+    return evaluate(line, true);
+}
+
+Action Dispatcher::evaluate(std::string_view line, bool scripted) {
     if (line.size() > Arguments::limit || line.find('\0') != line.npos) {
         port.write("Invalid line (95 printable ASCII bytes max)\n");
-        return Action::keep;
+        return Action::failed;
     }
     const auto first = line.find_first_not_of(" \t");
     if (first == line.npos) return Action::keep;
@@ -147,10 +156,14 @@ Action Shell::execute(std::string_view line) {
     const auto end = line.find_first_of(" \t");
     const auto name = line.substr(0, end);
     if (const auto* cmd = find(name)) {
+        if (scripted && cmd->definition && cmd->definition->spec.interactive_only) {
+            port.write("Interactive command only.\n");
+            return Action::failed;
+        }
         const auto start = line.find_first_not_of(" \t", end);
         return dispatch(*cmd, start == line.npos ? std::string_view{} : line.substr(start), false);
     }
     port.write("Unknown command. Try help.\n");
-    return Action::keep;
+    return Action::failed;
 }
 }

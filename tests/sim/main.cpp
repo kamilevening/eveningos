@@ -8,7 +8,7 @@
 #include <eveningos/branding.hpp>
 #include <eveningos/runtime.hpp>
 #include <eveningos/osal.hpp>
-#include <eveningos/shell.hpp>
+#include <eveningos/commands/dispatcher.hpp>
 #include <eveningos/system/commands.hpp>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -44,7 +44,7 @@ struct Tasks {
 
 static bool console_probe() {
     Probe console;
-    Shell shell(console);
+    Dispatcher shell(console);
     if (!register_system(shell) ||
         shell.add(Command::bind<Tasks>()) != Registration::ok ||
         shell.add(Command::bind<Memory>()) != Registration::ok) return false;

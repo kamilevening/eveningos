@@ -34,6 +34,13 @@ TEST_ENTRY(composition)() {
 #else
     if (port.output.find("vi - ") != std::string::npos) return 5;
 #endif
+#if defined(EVENINGOS_WITH_SCRIPTING) && defined(EVENINGOS_WITH_VI)
+    port.output.clear();
+    port.input = "write /tmp/test.eos vi /tmp/msg\nrun /tmp/test.eos\necho alive\nexit\n";
+    if (console.run(port, storage, InputMode::cooked, false) != Session::closed ||
+        port.output.find("Interactive command only.\n/tmp/test.eos:1: command failed\nalive\n") ==
+            std::string::npos) return 9;
+#endif
     if (!storage.release() || !storage.prepare()) return 6;
     port.output.clear();
     port.input = "cat /tmp/msg\nexit\n";

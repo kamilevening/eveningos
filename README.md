@@ -1,4 +1,4 @@
-# EveningOS 0.5.18-dev · Linux and FreeRTOS
+# EveningOS 0.5.19-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -30,23 +30,32 @@ Open the project with `code .` from WSL. Run Make in the integrated terminal. VS
 | make run | Native interactive Linux shell |
 | make clean | Remove local build outputs |
 
-### Optional Lua scripts
+### Command files and optional Lua
 
-Use `make SCRIPTING=ON` or `make esp32c3-qemu SCRIPTING=ON` with VFS enabled.
-On Linux, use a persistent image for startup across processes. Run `make test-all SCRIPTING=ON` for all targets.
+With VFS enabled, `run` executes one EveningOS command per line. The system runs
+`/etc/rc.eos` once after services start. Blank lines and lines starting with `#`
+after optional whitespace are ignored. Normal quoting and command options apply.
+Errors stop the file and report its line number. Boot continues. Interactive
+commands such as `vi`, `exit` and `reboot` are unavailable in scripts.
 
 ```text
-write /bin/demo.eos 'for i=1,3 do print(i) end'
+write /bin/demo.eos 'echo "Hello from EveningOS"'
 run /bin/demo.eos
-write /etc/rc.eos 'print("ready")'
+write /etc/rc.eos run /bin/demo.eos
 reboot
 ```
 
-The runtime runs the optional `/etc/rc.eos` once after service startup. Failures are reported and boot continues.
-Each file gets a fresh Lua 5.4 state with 32-bit numbers, language primitives and `print`.
-No standard libraries or host file access are exposed. Limits per run are 4 KiB each for source and output,
-32 KiB for Lua allocations and 50,000 VM instructions. Use trusted scripts. The ESP32-C3 scripting profile
-reserves a 16 KiB main task stack. See [Lua licence](vendor/lua/lua.h).
+Limits are 95 bytes per line, 4 KiB per file, 3 levels and 256 commands per run.
+Streaming a file may hold a VFS handle while child commands run. Use
+`SCRIPTING=OFF` to omit native scripts. Lua is independently enabled by `LUA=ON`.
+
+**Upgrading from 0.5.18** — Before upgrading, move existing Lua files to
+`.lua` names, including `mv /etc/rc.eos /etc/init.lua` if present. Build with
+`make LUA=ON` and use `write /etc/rc.eos lua /etc/init.lua` to restore startup.
+Run Lua directly with `lua /etc/init.lua`. Each invocation gets a fresh Lua 5.4
+state with 32-bit numbers and `print`. Use trusted scripts. Limits are 4 KiB each
+for source and output, 32 KiB of Lua allocations and 50,000 VM instructions.
+See the [Lua licence](vendor/lua/lua.h).
 
 ### Coverage and host checks
 
@@ -316,7 +325,7 @@ For a group, list bound descriptors in a `Command` array and call `shell.add_gro
 
 By default each shell holds 24 entries including help. Names are unique, case-sensitive printable ASCII tokens. Declare operands with `{usage, minimum, maximum}`. A fourth value of `true` keeps the remaining text together. ESP32-C3 uses static bindings by default. Set `EVENINGOS_STATIC_COMMANDS=OFF` for plain callbacks.
 
-The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register and dispatch on one owner task without re-entry. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
+The shell copies descriptors into fixed storage. Keep names, descriptions and any context alive for the session. Input views expire after the callback. Register commands before dispatch. Keep execution on one owner task. See [the standalone consumer](tests/consumer/main.cpp) for a stateful handler with no OSAL dependency. Registration exposes compiled functions. Loading new application code still requires rebuilding.
 
 ## Services
 
