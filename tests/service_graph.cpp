@@ -49,6 +49,20 @@ bool permutation(const std::array<unsigned,4>& order) {
            log == started + stopped.substr(1);
 }
 
+bool repeated_launch() {
+    std::string log;
+    Node a(log, 'A'), b(log, 'B'), c(log, 'C');
+    Services<3> services;
+    if (!services.add("c", c, {&b}) || !services.add("b", b, {&a}) ||
+        !services.add("a", a) || services.start("a") != StartResult::ok) return false;
+    c.available = false;
+    if (services.start("c") != StartResult::failed || log != "ABCb") return false;
+    c.available = true;
+    if (services.start("c") != StartResult::ok) return false;
+    services.stop();
+    return log == "ABCbBCcba";
+}
+
 bool registration() {
     std::string log;
     Node a(log,'A'), b(log,'B'), c(log,'C');
@@ -70,6 +84,7 @@ bool registration() {
 }
 
 TEST_ENTRY(service_graph)() {
+    if (!repeated_launch()) return 3;
     if (!registration()) return 1;
     std::array<unsigned,4> order{0,1,2,3};
     do {

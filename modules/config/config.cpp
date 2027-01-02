@@ -46,4 +46,22 @@ vfs::Error read(vfs::Vfs& fs, vfs::View path, void* data, Accept accept) {
     if (rc != Error::ok) return rc;
     return parse({bytes, size}, data, accept) ? Error::ok : Error::invalid;
 }
+
+vfs::Error read_scoped(vfs::Vfs& fs, View path, View prefix, void* data, Accept accept,
+                       const char* warning, void (*warn)(const char*)) {
+    using vfs::Error;
+    auto rc = read(fs, path, data, accept);
+    if (rc == Error::missing) {
+        struct Scope { View prefix; void* settings; Accept accept; } scope{prefix, data, accept};
+        rc = read(fs, "/etc/eveningos.conf", &scope, [](void* ctx, View key, View value) {
+            auto& owner = *static_cast<Scope*>(ctx);
+            const auto dot = key.find('.');
+            const auto ns = dot == View::npos ? View{} : key.substr(0, dot + 1);
+            return ns != owner.prefix || owner.accept(owner.settings, key.substr(ns.size()), value);
+        });
+        warning = "Ignoring invalid boot configuration, using defaults";
+    }
+    if (rc != Error::ok && rc != Error::missing && warn) warn(warning);
+    return rc;
+}
 }

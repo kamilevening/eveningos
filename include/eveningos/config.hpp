@@ -5,6 +5,13 @@ namespace evening::config {
 namespace detail {
 using Accept = bool (*)(void*, vfs::View, vfs::View);
 vfs::Error read(vfs::Vfs&, vfs::View path, void*, Accept);
+vfs::Error read_scoped(vfs::Vfs&, vfs::View path, vfs::View prefix, void*, Accept,
+                       const char* warning, void (*warn)(const char*));
+
+template<class Settings>
+bool accept(void* data, vfs::View key, vfs::View value) {
+    return static_cast<Settings*>(data)->accept(key, value);
+}
 }
 
 // The owner validates keys and copies any retained values. Views expire after
@@ -13,10 +20,7 @@ vfs::Error read(vfs::Vfs&, vfs::View path, void*, Accept);
 template<class Settings>
 vfs::Error load(vfs::Vfs& fs, vfs::View path, Settings& out) {
     Settings next{};
-    const auto rc = detail::read(fs, path, &next,
-        [](void* data, vfs::View key, vfs::View value) {
-            return static_cast<Settings*>(data)->accept(key, value);
-        });
+    const auto rc = detail::read(fs, path, &next, detail::accept<Settings>);
     out = rc == vfs::Error::ok ? next : Settings{};
     return rc;
 }
@@ -25,22 +29,9 @@ vfs::Error load(vfs::Vfs& fs, vfs::View path, Settings& out) {
 // and each dotted namespace are independent, as in the dedicated files.
 template<class Settings>
 void load_scoped(vfs::Vfs& fs, Settings& out, void (*warn)(const char*)) {
-    using vfs::Error;
-    auto rc = load(fs, Settings::path, out);
-    if (rc != Error::missing) {
-        if (rc != Error::ok && warn) warn(Settings::warning);
-        return;
-    }
-    struct Legacy : Settings {
-        bool accept(vfs::View key, vfs::View value) {
-            const auto dot = key.find('.');
-            const auto prefix = dot == vfs::View::npos ? vfs::View{} : key.substr(0, dot + 1);
-            return prefix != Settings::legacy_prefix ||
-                   Settings::accept(key.substr(prefix.size()), value);
-        }
-    } legacy{};
-    rc = load(fs, "/etc/eveningos.conf", legacy);
-    if (rc == Error::ok) out = legacy;
-    else if (rc != Error::missing && warn) warn("Ignoring invalid boot configuration, using defaults");
+    Settings next{};
+    const auto rc = detail::read_scoped(fs, Settings::path, Settings::legacy_prefix, &next,
+                                        detail::accept<Settings>, Settings::warning, warn);
+    out = rc == vfs::Error::ok ? next : Settings{};
 }
 }

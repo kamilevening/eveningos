@@ -1,4 +1,4 @@
-# EveningOS 0.5.20-dev · Linux and FreeRTOS
+# EveningOS 0.5.21-dev · Linux and FreeRTOS
 
 EveningOS is a modular C++17 operating environment for FreeRTOS. This developer snapshot runs on Linux with an optional FreeRTOS POSIX test. Device ports and secure updates are future work.
 
@@ -152,9 +152,8 @@ A new backend implements `Volume::access` with a canonical mount-relative path. 
 
 ## Filesystem modules
 
-The VFS depends only on the Volume contract. Filesystem targets publish their
-own include directories under `modules/filesystems/`. Existing RAM and Proc
-include spellings still work after linking the corresponding targets.
+The VFS depends only on the `Volume` contract. Public headers live under
+`include/eveningos/`. Link each backend's CMake target to use its implementation.
 
 | Target | CMake switch | Public header |
 |---|---|---|
@@ -163,7 +162,8 @@ include spellings still work after linking the corresponding targets.
 | eveningos_procfs | EVENINGOS_PROCFS | eveningos/proc/volume.hpp |
 | eveningos_littlefs | EVENINGOS_LITTLEFS | eveningos/littlefs/volume.hpp |
 
-Each backend links the VFS transitively. RamFS is a header-only template.
+Each backend links the VFS transitively. RamFS keeps fixed-size storage
+in `RamVolume` and compiles the shared operations in `eveningos_ramfs`.
 The independent `eveningos_storage` interface exposes block devices even in a
 build without the VFS. Only the LittleFS module compiles against the vendor C
 headers. Its state is constructed in fixed, aligned inline storage with a

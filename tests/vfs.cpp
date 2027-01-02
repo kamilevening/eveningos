@@ -5,6 +5,22 @@
 using namespace evening;
 namespace {
 using namespace evening::vfs;
+// Odd byte limits expose mistakes in the stride between adjacent file slots.
+bool independent_slots() {
+    RamVolume<2, 3> small;
+    RamVolume<1, 5> other;
+    Vfs fs;
+    if (fs.mount("a", small) != Error::ok || fs.mount("b", other) != Error::ok ||
+        fs.write("/a/one", "abc") != Error::ok || fs.write("/a/two", "xyz") != Error::ok ||
+        fs.write("/b/one", "12345") != Error::ok || fs.touch("/a/full") != Error::full ||
+        fs.write("/a/one", "abcd") != Error::too_large) return false;
+    auto second = fs.open("/a/two");
+    if (!second || fs.remove("/a/one") != Error::ok || fs.copy("/b/one", "/a/new") != Error::too_large ||
+        fs.write("/a/new", "def") != Error::ok) return false;
+    char buffer[3]{};
+    return second.read(buffer, sizeof buffer).count == 3 && View(buffer, 3) == "xyz";
+}
+
 struct FaultVolume final : Volume {
     Error access(Op, View, View, Output) override { return Error::unsupported; }
     Error begin(Stream&, View) override { return Error::ok; }
@@ -37,6 +53,7 @@ TEST_ENTRY(vfs)(int argc, TestArg* argv) {
         return fs.mount("f", ram) != vfs::Error::ok || !validation::file_model(fs, expected);
     }
     if (argc != 1) return 2;
+    if (!independent_slots()) return 46;
     if (int error = check_failures()) return error;
     vfs::RamVolume<vfs::Vfs::max_open+1, 4> ram;
     vfs::Vfs fs;

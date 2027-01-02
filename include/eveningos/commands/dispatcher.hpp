@@ -79,21 +79,12 @@ public:
     [[nodiscard]] Registration add(Command command);
     template<std::size_t N>
     [[nodiscard]] Registration add_group(const Command (&group)[N]) {
-        // A failed module install must leave both the command names and the
-        // capacity available to the next module.
-        const auto before = count;
-        for (const auto& cmd : group) {
-            const auto result = add(cmd);
-            if (result != Registration::ok) {
-                while (count > before) commands[--count] = {};
-                return result;
-            }
-        }
-        return Registration::ok;
+        return install(group, N);
     }
     Action execute(std::string_view line);
     [[nodiscard]] Action execute_script(std::string_view line);
 private:
+    Registration install(const Command*, std::size_t);
     Action evaluate(std::string_view line, bool scripted);
     Console& port;
     std::array<Command, capacity> commands{};

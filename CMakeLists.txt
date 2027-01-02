@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(EveningOS VERSION 0.5.20 LANGUAGES CXX)
+project(EveningOS VERSION 0.5.21 LANGUAGES CXX)
 # Some SDKs wrap project() and leave PROJECT_IS_TOP_LEVEL set in subprojects.
 set(EVENINGOS_STANDALONE OFF)
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
@@ -24,7 +24,8 @@ function(eveningos_library target headers)
   target_include_directories(${target} PUBLIC "${headers}")
   target_compile_features(${target} PUBLIC cxx_std_17)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)
+    # Public template subclasses must share the toolchain RTTI setting with their bases.
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -fno-exceptions)
   endif()
 endfunction()
 

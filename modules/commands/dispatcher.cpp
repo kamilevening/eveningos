@@ -81,6 +81,20 @@ const Command* Dispatcher::find(std::string_view name) const {
     return nullptr;
 }
 
+Registration Dispatcher::install(const Command* group, std::size_t size) {
+    // A failed module install must leave both the command names and the
+    // capacity available to the next module.
+    const auto before = count;
+    for (std::size_t i = 0; i < size; ++i) {
+        const auto result = add(group[i]);
+        if (result != Registration::ok) {
+            while (count > before) commands[--count] = {};
+            return result;
+        }
+    }
+    return Registration::ok;
+}
+
 Registration Dispatcher::add(Command command) {
     if (command.definition) {
         const auto& spec = command.definition->spec;
